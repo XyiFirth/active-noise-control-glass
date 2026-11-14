@@ -1,12 +1,12 @@
 [
  {
   "id": "hands",
-  "label": "손",
+  "label": "Hands",
   "locked": true
  },
  {
   "id": "laptop",
-  "label": "노트북",
+  "label": "Laptop",
   "poly": [
    [
     259,
@@ -52,7 +52,7 @@
  },
  {
   "id": "monitor",
-  "label": "메인 모니터",
+  "label": "Main monitor",
   "poly": [
    [
     179,
@@ -74,7 +74,7 @@
  },
  {
   "id": "sidemonitor",
-  "label": "보조 모니터",
+  "label": "Side monitor",
   "poly": [
    [
     0,
@@ -96,7 +96,7 @@
  },
  {
   "id": "phone",
-  "label": "휴대폰",
+  "label": "Phone",
   "poly": [
    [
     479,
@@ -118,7 +118,7 @@
  },
  {
   "id": "keyboard",
-  "label": "키보드",
+  "label": "Keyboard",
   "poly": [
    [
     0,
@@ -140,7 +140,7 @@
  },
  {
   "id": "notebook",
-  "label": "노트",
+  "label": "Notebook",
   "poly": [
    [
     491,
@@ -166,7 +166,7 @@
  },
  {
   "id": "tablet",
-  "label": "메모 패드",
+  "label": "Memo pad",
   "poly": [
    [
     150,
@@ -188,7 +188,7 @@
  },
  {
   "id": "mouse",
-  "label": "마우스",
+  "label": "Mouse",
   "poly": [
    [
     133,

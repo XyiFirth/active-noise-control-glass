@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시각 노이즈 캔슬링 시뮬레이터</title>
+<title>Visual Noise Cancelling Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
@@ -90,91 +90,91 @@ tr:last-child td{border-bottom:none}
 <body>
 <div class="wrap">
   <header>
-    <h1>시각 노이즈 캔슬링 시뮬레이터</h1>
-    <p>손과 작업 영역만 남기고 나머지 시야를 다른 공간으로 바꿉니다. 같은 처리 결과를 기기별 디스플레이 방식으로 보여줘서, 글라스에서 어디까지 되는지 바로 비교할 수 있습니다.</p>
+    <h1>Visual Noise Cancelling Lab</h1>
+    <p>Keeps your hands and work area, and moves the rest of your view to another space. The same result is shown through each device's display type, so you can see how far glasses can actually go.</p>
   </header>
 
   <div class="grid">
     <div class="col">
       <div class="stage">
-        <canvas id="out" width="640" height="360" aria-label="사용자 시야 시뮬레이션. 끌어서 작업 영역을 지정합니다."></canvas>
-        <div class="chip" id="chip">사용자 시야</div>
-        <div class="status" id="status">손 인식 모델 불러오는 중</div>
+        <canvas id="out" width="640" height="360" aria-label="Simulated wearer view. Drag to set the work area."></canvas>
+        <div class="chip" id="chip">Wearer view</div>
+        <div class="status" id="status">Loading hand tracking model</div>
       </div>
       <div class="row">
-        <label class="btn primary" for="file">영상·사진 불러오기</label>
+        <label class="btn primary" for="file">Load video or photo</label>
         <input type="file" id="file" accept="video/*,image/*" class="vh">
-        <button class="btn" id="demoBtn" type="button">데모 장면</button>
-        <button class="btn" id="playBtn" type="button">일시정지</button>
-        <button class="btn" id="soundBtn" type="button" aria-pressed="false">공간 소리 켜기</button>
+        <button class="btn" id="demoBtn" type="button">Demo scene</button>
+        <button class="btn" id="playBtn" type="button">Pause</button>
+        <button class="btn" id="soundBtn" type="button" aria-pressed="false">Turn on ambient sound</button>
       </div>
-      <p class="hint">화면을 끌어서 작업 영역을 지정하세요(탭하면 기본 크기). 지정하지 않으면 손 주변을 자동으로 남깁니다. 지정한 영역과 배경 공간은 고개를 돌려도 제자리에 고정됩니다. Ray-Ban Meta로 찍은 1인칭 영상을 그대로 넣어도 됩니다.</p>
+      <p class="hint">Drag on the view to set the work area (tap for a default size). Without one, the area around your hands is kept automatically. The work area and the virtual space stay in place when you turn your head. First-person clips from Ray-Ban Meta work as they are.</p>
     </div>
 
     <div class="col">
       <section class="panel" aria-labelledby="h-mode">
-        <h2 id="h-mode">기기 디스플레이 방식</h2>
+        <h2 id="h-mode">Device display type</h2>
         <div class="seg" id="modeSeg">
-          <button type="button" data-mode="passthrough" aria-pressed="true">패스스루<small>Vision Pro · Galaxy XR</small></button>
-          <button type="button" data-mode="dimming" aria-pressed="false">부분 디밍<small>Magic Leap 2</small></button>
-          <button type="button" data-mode="hud" aria-pressed="false">애드티브 HUD<small>Meta Ray-Ban Display</small></button>
-          <button type="button" data-mode="none" aria-pressed="false">디스플레이 없음<small>Galaxy Glasses · Ray-Ban Meta</small></button>
+          <button type="button" data-mode="passthrough" aria-pressed="true">Passthrough<small>Vision Pro · Galaxy XR</small></button>
+          <button type="button" data-mode="dimming" aria-pressed="false">Segmented dimming<small>Magic Leap 2</small></button>
+          <button type="button" data-mode="hud" aria-pressed="false">Additive HUD<small>Meta Ray-Ban Display</small></button>
+          <button type="button" data-mode="none" aria-pressed="false">No display<small>Galaxy Glasses · Ray-Ban Meta</small></button>
         </div>
         <p class="desc" id="modeDesc"></p>
       </section>
 
       <section class="panel" aria-labelledby="h-env">
-        <h2 id="h-env">이동할 공간</h2>
+        <h2 id="h-env">Space to move to</h2>
         <div class="seg env" id="envSeg">
-          <button type="button" data-env="library" aria-pressed="true">도서관</button>
-          <button type="button" data-env="night" aria-pressed="false">밤하늘</button>
-          <button type="button" data-env="forest" aria-pressed="false">안개 숲</button>
-          <button type="button" data-env="studio" aria-pressed="false">빈 방</button>
+          <button type="button" data-env="library" aria-pressed="true">Library</button>
+          <button type="button" data-env="night" aria-pressed="false">Night sky</button>
+          <button type="button" data-env="forest" aria-pressed="false">Misty forest</button>
+          <button type="button" data-env="studio" aria-pressed="false">Empty room</button>
         </div>
       </section>
 
       <section class="panel" aria-labelledby="h-ctrl">
-        <h2 id="h-ctrl">조절</h2>
-        <label class="sl" for="imm"><span>몰입도</span><input type="range" id="imm" min="0" max="100" value="100"><output id="immOut">100%</output></label>
-        <label class="sl" for="feather"><span>경계 부드럽기</span><input type="range" id="feather" min="0" max="40" value="14"><output id="featherOut">14px</output></label>
-        <label class="chk" for="autoKeep"><input type="checkbox" id="autoKeep" checked> 영역을 지정하지 않으면 손 주변도 유지</label>
-        <label class="chk" for="safety"><input type="checkbox" id="safety" checked> 큰 움직임이 있으면 배경 투과 (안전)</label>
-        <label class="chk" for="showMask"><input type="checkbox" id="showMask"> 유지 마스크 보기 (연구자 뷰)</label>
-        <div class="row"><button class="btn" id="clearZone" type="button">작업 영역 해제</button></div>
+        <h2 id="h-ctrl">Controls</h2>
+        <label class="sl" for="imm"><span>Immersion</span><input type="range" id="imm" min="0" max="100" value="100"><output id="immOut">100%</output></label>
+        <label class="sl" for="feather"><span>Edge softness</span><input type="range" id="feather" min="0" max="40" value="14"><output id="featherOut">14px</output></label>
+        <label class="chk" for="autoKeep"><input type="checkbox" id="autoKeep" checked> Keep the area around the hands when no work area is set</label>
+        <label class="chk" for="safety"><input type="checkbox" id="safety" checked> Let the background through on large motion (safety)</label>
+        <label class="chk" for="showMask"><input type="checkbox" id="showMask"> Show keep mask (researcher view)</label>
+        <div class="row"><button class="btn" id="clearZone" type="button">Clear work area</button></div>
       </section>
 
       <section class="panel" aria-labelledby="h-noise">
-        <h2 id="h-noise">시각 노이즈 감지</h2>
+        <h2 id="h-noise">Visual noise detection</h2>
         <div class="meter">
-          <span>작업 영역 밖 움직임</span><b class="num" id="noiseVal">0</b>
+          <span>Motion outside the work area</span><b class="num" id="noiseVal">0</b>
           <div class="bar"><i id="noiseBar"></i></div>
         </div>
-        <ul class="log" id="log"><li>개입 기록이 여기에 쌓입니다.</li></ul>
+        <ul class="log" id="log"><li>Interventions will be logged here.</li></ul>
         <div class="num" id="stats" style="font-size:12px"></div>
       </section>
     </div>
   </div>
 
   <section class="explain" aria-labelledby="h-why">
-    <h2 id="h-why">글라스에서 바로 안 되는 이유</h2>
-    <p class="lead"><b>지금 판매 중인 Meta·Galaxy 글라스로는 배경을 지울 수 없습니다.</b> 카메라로 시각 노이즈를 감지하고, 소리나 작은 HUD로 주의를 되돌리는 데까지가 현실적인 범위입니다.</p>
-    <p>글라스의 웨이브가이드 디스플레이는 빛을 더하기만 합니다. 현실에서 들어오는 빛을 빼지 못하니 검은색은 투명하게 보이고, 배경은 그대로 남습니다. 배경을 가리려면 렌즈가 빛을 막아야 하는데(디밍), 이 기능이 있는 기기는 Magic Leap 2 같은 업무용 헤드셋 정도이고 그마저 해상도가 낮습니다. 진짜 공간 이동은 카메라 영상을 다시 그려주는 패스스루 기기에서만 됩니다.</p>
+    <h2 id="h-why">Why glasses can't do this yet</h2>
+    <p class="lead"><b>The Meta and Galaxy glasses on sale today cannot erase the background.</b> What they can realistically do is detect visual noise with the camera and pull attention back with sound or a small HUD.</p>
+    <p>A glasses waveguide display can only add light. It cannot take away light coming from the real world, so black shows up as transparent and the background stays. Hiding the background needs a lens that blocks light (dimming), which only work headsets like Magic Leap 2 have, and even there at low resolution. Truly moving to another space only works on passthrough devices that redraw the camera feed.</p>
     <div class="tbl">
       <table>
-        <thead><tr><th>기기</th><th>배경 지우기</th><th>입력</th><th>출력으로 할 수 있는 것</th></tr></thead>
+        <thead><tr><th>Device</th><th>Erase background</th><th>Input</th><th>What the output can do</th></tr></thead>
         <tbody>
-          <tr><td>Galaxy XR</td><td><span class="pill p-yes">가능</span></td><td>앱이 카메라 권한으로 전면 카메라 스트림 접근</td><td>이 시뮬레이터 파이프라인을 그대로 이식</td></tr>
-          <tr><td>Vision Pro</td><td><span class="pill p-yes">가능</span></td><td>일반 앱은 카메라 원본 접근 제한</td><td>시스템 환경(Environments)과 손 투과 활용</td></tr>
-          <tr><td>Magic Leap 2</td><td><span class="pill p-part">부분</span></td><td>카메라, 손 추적</td><td>저해상도 영역 디밍 + 덧그리기, 경계가 번짐</td></tr>
-          <tr><td>Meta Ray-Ban Display</td><td><span class="pill p-no">불가</span></td><td>Device Access Toolkit으로 카메라 스트림</td><td>한쪽 눈 600×600 HUD에 집중 알림, 오디오</td></tr>
-          <tr><td>Galaxy Glasses</td><td><span class="pill p-no">불가</span></td><td>카메라, 마이크</td><td>디스플레이 없음, 소리로만 개입 (디스플레이형은 2027 예정)</td></tr>
+          <tr><td>Galaxy XR</td><td><span class="pill p-yes">Yes</span></td><td>Apps can read the front camera stream with camera permission</td><td>Port this pipeline as is</td></tr>
+          <tr><td>Vision Pro</td><td><span class="pill p-yes">Yes</span></td><td>Regular apps can't read the raw camera feed</td><td>Use system Environments and hand breakthrough</td></tr>
+          <tr><td>Magic Leap 2</td><td><span class="pill p-part">Partly</span></td><td>Camera, hand tracking</td><td>Low-res segmented dimming plus overlay, edges bleed</td></tr>
+          <tr><td>Meta Ray-Ban Display</td><td><span class="pill p-no">No</span></td><td>Camera stream via the Device Access Toolkit</td><td>Focus cues on a one-eye 600×600 HUD, audio</td></tr>
+          <tr><td>Galaxy Glasses</td><td><span class="pill p-no">No</span></td><td>Camera, microphone</td><td>No display, sound only (display model expected in 2027)</td></tr>
         </tbody>
       </table>
     </div>
-    <p>이 페이지의 처리 순서는 실제 기기 구현과 같습니다. 손 랜드마크 인식(MediaPipe) → 손·팔·작업 영역으로 유지 마스크 생성 → 전역 움직임 추정으로 작업 영역과 가상 공간을 세계에 고정 → 기기별 합성. 시각 노이즈 수치는 머리 움직임을 보정한 뒤 작업 영역 밖에서 남는 움직임량입니다.</p>
+    <p>This page runs the same steps a real device would: hand landmarks (MediaPipe) → keep mask from hands, arms and work area → global motion estimate to lock the work area and virtual space to the world → per-device compositing. The visual noise score is the motion left outside the work area after head motion is compensated.</p>
     <div class="src">
-      <span>출처</span>
-      <a href="https://developers.meta.com/blog/build-for-display-glasses/">Meta, Build for display glasses (Device Access Toolkit 디스플레이 접근)</a>
+      <span>Sources</span>
+      <a href="https://developers.meta.com/blog/build-for-display-glasses/">Meta, Build for display glasses (display access in the Device Access Toolkit)</a>
       <a href="https://wearables.developer.meta.com/docs/develop/dat/display-overview/">Meta Wearables, Display access overview</a>
       <a href="https://developer-docs.magicleap.cloud/docs/guides/unity/display/unity-segmented-dimming/">Magic Leap 2, Segmented Dimming</a>
       <a href="https://www.androidauthority.com/android-xr-camera-access-3526531/">Android Authority, Android XR camera access</a>
@@ -192,10 +192,10 @@ const FILTER_OK = typeof octx.filter === 'string';
 const FF = '"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
 
 const MODES = {
-  passthrough: { chip: '패스스루', desc: '<b>카메라 영상을 화면에 다시 그리는 방식.</b> 픽셀 단위로 배경을 바꿀 수 있어 실제로 다른 공간에 있는 느낌이 납니다. Galaxy XR은 앱이 카메라 스트림에 접근할 수 있어 이 처리를 그대로 올릴 수 있습니다.' },
-  dimming: { chip: '부분 디밍', desc: '<b>렌즈 앞 디머가 구역별로 빛을 줄이고, 디스플레이가 공간을 덧그립니다.</b> 디머 해상도가 낮아(여기선 14칸) 작업 영역 주변에 실제 배경이 번져 보입니다.' },
-  hud: { chip: '애드티브 HUD', desc: '<b>빛을 더할 수만 있어서 배경은 그대로 보입니다.</b> 한쪽 눈, 약 20° 시야의 작은 창에 공간이 희미하게 겹칠 뿐입니다. 현실적인 쓰임은 집중 알림 같은 최소한의 UI입니다.' },
-  none: { chip: '디스플레이 없음', desc: '<b>눈에 보이는 건 바뀌지 않습니다.</b> 카메라로 시각 노이즈를 감지하고 소리로 개입하는 것까지가 범위입니다. 공간 소리를 켜면 개입을 들을 수 있습니다.' },
+  passthrough: { chip: 'Passthrough', desc: '<b>The camera feed is redrawn on a screen.</b> The background can be replaced pixel by pixel, so you really feel somewhere else. Galaxy XR lets apps read the camera stream, so this pipeline can run there as is.' },
+  dimming: { chip: 'Segmented dimming', desc: '<b>A dimmer in front of the lens blocks light by zone, and the display paints the space on top.</b> The dimmer is low resolution (14 cells here), so the real background bleeds around the work area.' },
+  hud: { chip: 'Additive HUD', desc: '<b>It can only add light, so the background stays visible.</b> The space appears faintly in a small window of about 20° in one eye. The realistic use is minimal UI such as focus cues.' },
+  none: { chip: 'No display', desc: '<b>What you see does not change.</b> The camera can detect visual noise and respond with sound, and that is the limit. Turn on ambient sound to hear the interventions.' },
 };
 
 const S = {
@@ -632,16 +632,16 @@ function interventions(now) {
     S.lastEvent = now; S.alertUntil = now + 2500; boostAudio();
     const v = Math.round(n);
     const msg = {
-      passthrough: '가려진 배경에서 움직임 감지, 몰입 유지',
-      dimming: '디밍 구역에서 움직임 감지, 경계에서 일부 보임',
-      hud: 'HUD에 집중 알림 표시',
-      none: soundOn ? '공간 소리를 키워 주의를 덮음' : '소리 개입 대기 (공간 소리를 켜면 들림)',
+      passthrough: 'motion behind the hidden background, immersion kept',
+      dimming: 'motion in a dimmed zone, partly visible at the edges',
+      hud: 'focus cue shown on the HUD',
+      none: soundOn ? 'ambient sound raised to mask it' : 'sound cue pending (turn on ambient sound to hear it)',
     }[S.mode];
-    logEvent(`${srcTime()} · 노이즈 ${v} → <b>${msg}</b>`);
+    logEvent(`${srcTime()} · noise ${v} → <b>${msg}</b>`);
   }
   if (S.safety && S.noiseVHiT === 8 && (S.mode === 'passthrough' || S.mode === 'dimming')) {
     S.btUntil = now + 2500;
-    logEvent(`${srcTime()} · 큰 움직임 → <b>배경 일부 투과 (안전)</b>`);
+    logEvent(`${srcTime()} · large motion → <b>background partly let through (safety)</b>`);
   }
   const target = now < S.btUntil ? 0.6 : 0;
   S.bt += (target - S.bt) * 0.08;
@@ -682,18 +682,18 @@ function render(now) {
     o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.5 * S.imm; o.drawImage(tmp, 0, 0); o.globalAlpha = 1;
     const el = Math.floor((now - S.t0) / 1000);
     o.font = `600 ${Math.round(side * 0.085)}px ${FF}`;
-    o.fillStyle = 'rgba(255,190,110,0.95)'; o.fillText(`집중 ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`, x0 + side * 0.08, y0 + side * 0.15);
-    if (now < S.alertUntil) { o.fillStyle = 'rgba(255,130,95,0.95)'; o.fillText('주변 움직임 감지', x0 + side * 0.08, y0 + side * 0.9); }
+    o.fillStyle = 'rgba(255,190,110,0.95)'; o.fillText(`Focus ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`, x0 + side * 0.08, y0 + side * 0.15);
+    if (now < S.alertUntil) { o.fillStyle = 'rgba(255,130,95,0.95)'; o.fillText('Motion nearby', x0 + side * 0.08, y0 + side * 0.9); }
     o.restore();
     o.setLineDash([4, 4]); o.strokeStyle = 'rgba(255,255,255,0.45)'; o.lineWidth = 1; o.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1); o.setLineDash([]);
     o.font = `500 11px ${FF}`; o.fillStyle = 'rgba(255,255,255,0.7)';
-    o.fillText('디스플레이 영역 · 오른쪽 눈만', x0, Math.min(H - 4, y0 + side + 14));
+    o.fillText('Display area · right eye only', x0, Math.min(H - 4, y0 + side + 14));
   } else {
     o.drawImage(cam, 0, 0);
     if (now < S.alertUntil) {
       o.fillStyle = 'rgba(15,18,23,0.75)'; rrect(o, W - 168, 10, 158, 26, 13); o.fill();
       o.font = `500 12px ${FF}`; o.fillStyle = soundOn ? '#59d0bf' : '#ff7a59';
-      o.fillText(soundOn ? '소리 개입 중' : '소리 개입 (꺼져 있음)', W - 156, 27);
+      o.fillText(soundOn ? 'Sound cue playing' : 'Sound cue (sound off)', W - 156, 27);
     }
   }
   if (S.showMask) {
@@ -720,7 +720,7 @@ function loop(now) {
   render(now);
   if (now - S.fpsT > 1000) {
     S.fps = S.frames * 1000 / (now - S.fpsT); S.frames = 0; S.fpsT = now;
-    $('#stats').textContent = `처리 ${S.fps.toFixed(0)} fps · ${W}×${H} · 손 ${S.hands.length}개 · ${landmarker ? '손 인식 켜짐' : '손 인식 없음'}`;
+    $('#stats').textContent = `${S.fps.toFixed(0)} fps · ${W}×${H} · ${S.hands.length} hands · ${landmarker ? 'hand tracking on' : 'no hand tracking'}`;
   }
   const v = Math.round(S.noise), bar = $('#noiseBar');
   $('#noiseVal').textContent = v; bar.style.width = v + '%'; bar.classList.toggle('hi', v > 30);
@@ -734,8 +734,8 @@ function useDemo() {
   setSize(640, 360);
   S.source = { type: 'demo' }; S.t0 = performance.now(); S.playing = true;
   S.zone = { x: W * 0.27, y: H * 0.6, w: W * 0.5, h: H * 0.42 };
-  $('#playBtn').textContent = '일시정지';
-  if (landmarker) setStatus('데모: 합성 영상이라 작업 영역만 사용');
+  $('#playBtn').textContent = 'Pause';
+  if (landmarker) setStatus('Demo: synthetic scene, work area only');
 }
 function stopMedia() {
   if (S.source && S.source.type === 'video') { S.source.el.pause(); S.source.el.remove(); }
@@ -746,15 +746,15 @@ $('#file').addEventListener('change', (e) => {
   stopMedia(); curURL = URL.createObjectURL(f);
   if (f.type.startsWith('image/')) {
     const img = new Image();
-    img.onload = () => { setSize(img.naturalWidth, img.naturalHeight); S.source = { type: 'image', el: img }; S.stillCount = 0; S.t0 = performance.now(); setStatus(landmarker ? '사진 처리 중. 끌어서 작업 영역을 지정하세요' : '사진 불러옴'); };
-    img.onerror = () => setStatus('이 사진 형식은 열 수 없습니다. JPG나 PNG로 시도해 주세요', 'bad');
+    img.onload = () => { setSize(img.naturalWidth, img.naturalHeight); S.source = { type: 'image', el: img }; S.stillCount = 0; S.t0 = performance.now(); setStatus(landmarker ? 'Processing photo. Drag to set the work area' : 'Photo loaded'); };
+    img.onerror = () => setStatus('This photo format cannot be opened. Try JPG or PNG', 'bad');
     img.src = curURL;
   } else {
     const v = document.createElement('video');
     v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.className = 'vh';
     document.body.appendChild(v);
-    v.onloadedmetadata = () => { setSize(v.videoWidth, v.videoHeight); S.source = { type: 'video', el: v }; S.lastVT = -1; S.t0 = performance.now(); S.playing = true; $('#playBtn').textContent = '일시정지'; v.play().catch(() => setStatus('재생 버튼을 눌러 시작하세요')); setStatus(landmarker ? '영상 처리 중' : '영상 처리 중 (손 인식 없이 작업 영역만 사용)'); };
-    v.onerror = () => setStatus('이 영상 형식은 열 수 없습니다. MP4(H.264)로 시도해 주세요', 'bad');
+    v.onloadedmetadata = () => { setSize(v.videoWidth, v.videoHeight); S.source = { type: 'video', el: v }; S.lastVT = -1; S.t0 = performance.now(); S.playing = true; $('#playBtn').textContent = 'Pause'; v.play().catch(() => setStatus('Press Play to start')); setStatus(landmarker ? 'Processing video' : 'Processing video (work area only, no hand tracking)'); };
+    v.onerror = () => setStatus('This video format cannot be opened. Try MP4 (H.264)', 'bad');
     v.src = curURL;
   }
   e.target.value = '';
@@ -765,7 +765,7 @@ $('#playBtn').addEventListener('click', () => {
   S.playing = !S.playing;
   if (S.source.type === 'demo') { if (!S.playing) S.pauseAt = performance.now(); else if (S.pauseAt) S.t0 += performance.now() - S.pauseAt; }
   if (S.source.type === 'video') { S.playing ? S.source.el.play().catch(() => {}) : S.source.el.pause(); }
-  $('#playBtn').textContent = S.playing ? '일시정지' : '재생';
+  $('#playBtn').textContent = S.playing ? 'Pause' : 'Play';
 });
 
 /* ---------- zone drawing ---------- */
@@ -788,7 +788,7 @@ function setMode(m) {
   S.mode = m;
   document.querySelectorAll('#modeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
   $('#modeDesc').innerHTML = MODES[m].desc;
-  $('#chip').textContent = `사용자 시야 · ${MODES[m].chip}`;
+  $('#chip').textContent = `Wearer view · ${MODES[m].chip}`;
 }
 document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 document.querySelectorAll('#envSeg button').forEach((b) => b.addEventListener('click', () => {
@@ -835,9 +835,9 @@ $('#soundBtn').addEventListener('click', async (e) => {
     if (audio.ac.state === 'suspended') await audio.ac.resume();
     soundOn = !soundOn;
     e.currentTarget.setAttribute('aria-pressed', String(soundOn));
-    e.currentTarget.textContent = soundOn ? '공간 소리 끄기' : '공간 소리 켜기';
+    e.currentTarget.textContent = soundOn ? 'Turn off ambient sound' : 'Turn on ambient sound';
     audioLevel();
-  } catch (err) { setStatus('이 브라우저에서는 소리를 재생할 수 없습니다', 'bad'); }
+  } catch (err) { setStatus('This browser cannot play sound', 'bad'); }
 });
 
 /* ---------- boot ---------- */
@@ -853,12 +853,12 @@ requestAnimationFrame(loop);
     const bin = atob(b64), model = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i);
     const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-    try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); setStatus('손 인식 준비됨 (GPU)', 'ok'); }
-    catch (e) { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); setStatus('손 인식 준비됨 (CPU)', 'ok'); }
-    if (S.source && S.source.type === 'demo') setTimeout(() => { if (S.source && S.source.type === 'demo') setStatus('데모: 합성 영상이라 작업 영역만 사용'); }, 2500);
+    try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); setStatus('Hand tracking ready (GPU)', 'ok'); }
+    catch (e) { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); setStatus('Hand tracking ready (CPU)', 'ok'); }
+    if (S.source && S.source.type === 'demo') setTimeout(() => { if (S.source && S.source.type === 'demo') setStatus('Demo: synthetic scene, work area only'); }, 2500);
   } catch (e) {
     console.error(e);
-    setStatus('손 인식 모델을 불러오지 못했습니다. 작업 영역 지정만으로 동작합니다', 'bad');
+    setStatus('Could not load hand tracking. The work area still works', 'bad');
   }
 })();
 </script>

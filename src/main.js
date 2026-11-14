@@ -9,9 +9,9 @@ const canvas = $('#view');
 const o = canvas.getContext('2d');
 
 const SPACES = {
-  library: { name: '열람실', file: 'assets/spaces/library.jpg', tint: '#ffb070', tintA: 0.12, dark: 0.05 },
-  window: { name: '창가 스터디룸', file: 'assets/spaces/window.jpg', tint: '#fff3e0', tintA: 0.05, dark: 0 },
-  night: { name: '밤 서재', file: 'assets/spaces/night.jpg', tint: '#ff9a50', tintA: 0.16, dark: 0.3 },
+  library: { name: 'Reading room', file: 'assets/spaces/library.jpg', tint: '#ffb070', tintA: 0.12, dark: 0.05 },
+  window: { name: 'Window study', file: 'assets/spaces/window.jpg', tint: '#fff3e0', tintA: 0.05, dark: 0 },
+  night: { name: 'Night study', file: 'assets/spaces/night.jpg', tint: '#ff9a50', tintA: 0.16, dark: 0.3 },
 };
 
 const S = {
@@ -56,8 +56,8 @@ function coverMatrix(sw, sh, extra = 1, cyFrac = 0.5, t = 0, motion = false) {
 /* ---------------- demo source: real POV photo with precomputed object masks ---------------- */
 const SW = 626, SH = 417;
 const EVENTS = [
-  { obj: 'phone', period: 13, offset: 6.5, dur: 3.4, title: '휴대폰 알림 보류', sub: '메시지 1건 · 세션 후 표시', cycle: -1 },
-  { obj: 'monitor', period: 19, offset: 12, dur: 3.2, title: '메신저 알림 보류', sub: '메인 모니터 · 세션 후 표시', cycle: -1 },
+  { obj: 'phone', period: 13, offset: 6.5, dur: 3.4, title: 'Phone alert held', sub: 'Shown after session', cycle: -1 },
+  { obj: 'monitor', period: 19, offset: 12, dur: 3.2, title: 'Chat alert held', sub: 'Shown after session', cycle: -1 },
 ];
 
 class DemoSource {
@@ -134,7 +134,7 @@ class DemoSource {
     sh.filter = 'none';
     sh.globalCompositeOperation = 'source-in'; sh.fillStyle = '#000'; sh.fillRect(0, 0, SW, SH); sh.globalCompositeOperation = 'source-over';
   }
-  blockedText() { return `${this.meta.filter((m) => m.id !== 'hands' && !this.keep.has(m.id)).length}개`; }
+  blockedText() { return String(this.meta.filter((m) => m.id !== 'hands' && !this.keep.has(m.id)).length); }
   taskQuad(M) {
     if (!this.keep.has('laptop')) return null;
     return [[259, 131], [431, 131], [434, 234], [257, 236]].map(([px, py]) => { const p = M.transformPoint(new DOMPoint(px, py)); return [p.x, p.y]; });
@@ -152,11 +152,11 @@ class DemoSource {
     const id = this.hit(px, py);
     if (!id) return;
     const m = this.meta.find((q) => q.id === id);
-    if (m.locked) { notice('손은 항상 남깁니다'); S.flash = { id, t0: now }; return; }
+    if (m.locked) { notice('Hands always stay'); S.flash = { id, t0: now }; return; }
     if (this.keep.has(id)) this.keep.delete(id); else this.keep.add(id);
     this.rebuild();
     S.flash = { id, t0: now };
-    notice(`${m.label} · ${this.keep.has(id) ? '남김' : '지움'}`);
+    notice(`${m.label} · ${this.keep.has(id) ? 'kept' : 'removed'}`);
   }
 }
 
@@ -186,7 +186,7 @@ function loadLandmarker() {
   if (lmLoading) return lmLoading;
   lmLoading = (async () => {
     try {
-      setStatus('손 인식 모델 불러오는 중');
+      setStatus('Loading hand tracking model');
       const base = new URL('./', document.baseURI).href;
       const { HandLandmarker } = await import('../vendor/mediapipe/vision_bundle.js');
       const { default: b64 } = await import('../vendor/mediapipe/hand_landmarker.js');
@@ -196,10 +196,10 @@ function loadLandmarker() {
       const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numHands: 2 });
       try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
       catch (e) { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
-      setStatus('손 인식 켜짐 · 화면을 끌어 작업 영역 지정');
+      setStatus('Hand tracking on · drag to set the work area');
     } catch (e) {
       console.error(e);
-      setStatus('손 인식을 불러오지 못했습니다. 화면을 끌어 작업 영역을 지정하세요');
+      setStatus('Could not load hand tracking. Drag to set the work area');
     }
   })();
   return lmLoading;
@@ -289,7 +289,7 @@ class MediaSource {
     const ox = clamp(this.env.x, -m * this.w, m * this.w), oy = clamp(this.env.y, -m * this.h, m * this.h);
     x.drawImage(plate, (this.w - pw) / 2 + ox, (this.h - ph) / 2 + oy, pw, ph);
   }
-  blockedText() { return '배경 전체'; }
+  blockedText() { return 'all'; }
   taskQuad(M) {
     const z = this.zone || (this.autoA > 0.5 ? this.autoZone : null); if (!z) return null;
     return [[z.x, z.y], [z.x + z.w, z.y], [z.x + z.w, z.y + z.h], [z.x, z.y + z.h]].map(([px, py]) => { const p = M.transformPoint(new DOMPoint(px, py)); return [p.x, p.y]; });
@@ -297,9 +297,9 @@ class MediaSource {
   tap(px, py) {
     const w = this.w * 0.42, h = this.h * 0.38;
     this.zone = { x: px - w / 2, y: py - h / 2, w, h };
-    notice('작업 영역 지정됨');
+    notice('Work area set');
   }
-  setZone(r) { this.zone = r; notice('작업 영역 지정됨'); }
+  setZone(r) { this.zone = r; notice('Work area set'); }
   dispose() {
     if (this.kind === 'camera' && this.el.srcObject) this.el.srcObject.getTracks().forEach((t) => t.stop());
     if (this.kind !== 'image') { this.el.pause(); this.el.remove(); }
@@ -426,7 +426,7 @@ function render(now) {
     o.restore();
   }
   if (hudIn > 0 && S.hud && !S.peek) {
-    drawTaskBrackets(o, G, src.taskQuad(M), src.kind === 'demo' ? '작업 대상 · 노트북' : '작업 영역', easeInOut(clamp((hudIn - 0.2) / 0.5)));
+    drawTaskBrackets(o, G, src.taskQuad(M), src.kind === 'demo' ? 'Task · Laptop' : 'Work area', easeInOut(clamp((hudIn - 0.2) / 0.5)));
     const el = S.wornAt ? Math.floor((now - S.wornAt) / 1000) : 0;
     let toast = null;
     if (S.toast) {
@@ -440,8 +440,8 @@ function render(now) {
       blocked: src.blockedText(),
       held: S.held,
       session: `${String(Math.floor(el / 60)).padStart(2, '0')}:${String(el % 60).padStart(2, '0')}`,
-      timeText: new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }),
-      place: S.mode === 'blur' ? `블러 · 강도 ${Math.round(S.strength * 100)}%` : `학습 공간 · ${SPACES[S.space].name}`,
+      timeText: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+      place: S.mode === 'blur' ? `Blur · ${Math.round(S.strength * 100)}%` : SPACES[S.space].name,
       toast,
     });
   }
@@ -468,7 +468,7 @@ function setStatus(text) { $('#status').textContent = text; }
 
 function setWear(on) {
   S.wearTarget = on ? 1 : 0;
-  $('#wearBtn').textContent = on ? '벗기' : '착용';
+  $('#wearBtn').textContent = on ? 'Take off' : 'Put on';
   $('#wearBtn').setAttribute('aria-pressed', String(on));
 }
 $('#wearBtn').addEventListener('click', () => setWear(S.wearTarget < 1));
@@ -497,7 +497,7 @@ $('#fsBtn').addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else { await st.requestFullscreen(); try { await screen.orientation.lock('landscape'); } catch (e) { /* not supported */ } }
-  } catch (e) { notice('이 화면에서는 전체 화면을 쓸 수 없습니다'); }
+  } catch (e) { notice('Full screen is not available here'); }
 });
 
 // taps and drags on the view
@@ -521,12 +521,12 @@ function useSource(src, label) {
   S.src = src; S.held = 0; S.toast = null;
   document.querySelectorAll('#srcRow [data-src]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.src === label)));
   $('#tapHint').textContent = src.kind === 'demo'
-    ? '화면 속 사물을 탭하면 남길지 지울지 바뀝니다. 휴대폰이나 모니터를 남겨 보세요.'
-    : '화면을 끌어서 작업 영역을 지정하세요. 지정하지 않으면 손 주변을 자동으로 남깁니다.';
+    ? 'Tap an object in the view to keep or remove it. Try keeping the phone or a monitor.'
+    : 'Drag on the view to set the work area. Without one, the area around your hands is kept automatically.';
   setWear(false); S.wear = 0;
   setTimeout(() => setWear(true), 450);
 }
-$('#srcDemo').addEventListener('click', () => { if (S.demo) { useSource(S.demo, 'demo'); setStatus('데모: 실제 1인칭 사진 + 미리 계산한 사물 마스크'); } });
+$('#srcDemo').addEventListener('click', () => { if (S.demo) { useSource(S.demo, 'demo'); setStatus('Demo: real first-person photo with precomputed object masks'); } });
 $('#file').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return; e.target.value = '';
   const url = URL.createObjectURL(f);
@@ -534,14 +534,14 @@ $('#file').addEventListener('change', (e) => {
   if (f.type.startsWith('image/')) {
     const img = new Image();
     img.onload = () => { const s = new MediaSource(img, 'image', img.naturalWidth, img.naturalHeight); s.url = url; useSource(s, 'file'); };
-    img.onerror = () => notice('이 사진 형식은 열 수 없습니다. JPG나 PNG로 시도해 주세요');
+    img.onerror = () => notice('This photo format cannot be opened. Try JPG or PNG');
     img.src = url;
   } else {
     const v = document.createElement('video');
     v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.className = 'vh';
     document.body.appendChild(v);
-    v.onloadedmetadata = () => { const s = new MediaSource(v, 'video', v.videoWidth, v.videoHeight); s.url = url; useSource(s, 'file'); v.play().catch(() => notice('재생하려면 화면을 한 번 눌러 주세요')); };
-    v.onerror = () => notice('이 영상 형식은 열 수 없습니다. MP4(H.264)로 시도해 주세요');
+    v.onloadedmetadata = () => { const s = new MediaSource(v, 'video', v.videoWidth, v.videoHeight); s.url = url; useSource(s, 'file'); v.play().catch(() => notice('Tap the view once to start playback')); };
+    v.onerror = () => notice('This video format cannot be opened. Try MP4 (H.264)');
     v.src = url;
   }
 });
@@ -556,8 +556,8 @@ $('#camBtn').addEventListener('click', async () => {
     loadLandmarker();
     useSource(new MediaSource(v, 'camera', v.videoWidth || 1280, v.videoHeight || 720), 'camera');
   } catch (err) {
-    notice('카메라를 열 수 없습니다. 로컬 서버나 GitHub Pages에서 열면 동작합니다');
-    setStatus('카메라 사용 불가: 이 페이지 환경에서 권한이 막혀 있습니다');
+    notice('Camera unavailable here. It works on a local server or GitHub Pages');
+    setStatus('Camera blocked in this page environment');
   }
 });
 
@@ -569,10 +569,10 @@ $('#camBtn').addEventListener('click', async () => {
     S.demo = await loadDemo();
     plate('library'); plate('window'); plate('night');
     useSource(S.demo, 'demo');
-    setStatus('데모: 실제 1인칭 사진 + 미리 계산한 사물 마스크');
+    setStatus('Demo: real first-person photo with precomputed object masks');
     requestAnimationFrame(render);
   } catch (e) {
     console.error(e);
-    setStatus('데모 이미지를 불러오지 못했습니다. 새로고침해 주세요');
+    setStatus('Could not load the demo images. Please reload');
   }
 })();

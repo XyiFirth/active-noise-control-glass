@@ -87,7 +87,7 @@ export function drawHUD(x, g, st) {
     x.fillStyle = 'rgba(255,255,255,0.13)'; x.fillRect(px, py, pw, ph);
     x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = Math.max(1, U); x.strokeRect(px, py, pw, ph);
     x.fillStyle = 'rgba(255,255,255,0.78)'; x.font = font(400, ph * 0.15); x.textBaseline = 'alphabetic';
-    glowText(x, '시야 정리', px + ph * 0.18, py + ph * 0.3, 2 * U);
+    glowText(x, 'VIEW CLEARED', px + ph * 0.18, py + ph * 0.3, 2 * U);
     x.fillStyle = '#fff'; x.font = font(300, ph * 0.52);
     glowText(x, `${Math.round(st.cleared)}%`, px + pw * 0.5, py + ph * 0.84, 5 * U, 'center');
   }
@@ -102,10 +102,10 @@ export function drawHUD(x, g, st) {
       x.beginPath(); x.moveTo(cx + dx * k, cy); x.lineTo(cx, cy); x.lineTo(cx, cy + dy * k); x.stroke();
     }
     x.fillStyle = 'rgba(255,255,255,0.9)'; x.textBaseline = 'alphabetic';
-    x.font = font(400, ph * 0.13); glowText(x, '딥워크 세션', px + pw / 2, py + ph * 0.27, 2 * U, 'center');
+    x.font = font(400, ph * 0.13); glowText(x, 'Deep work', px + pw / 2, py + ph * 0.27, 2 * U, 'center');
     x.fillStyle = '#fff'; x.font = font(300, ph * 0.3); glowText(x, st.session, px + pw / 2, py + ph * 0.62, 4 * U, 'center');
     x.fillStyle = 'rgba(255,255,255,0.8)'; x.font = font(400, ph * 0.11);
-    glowText(x, `차단 ${st.blocked} · 알림 보류 ${st.held}`, px + pw / 2, py + ph * 0.86, 2 * U, 'center');
+    glowText(x, `Blocked ${st.blocked} · Held ${st.held}`, px + pw / 2, py + ph * 0.86, 2 * U, 'center');
   }
 
   // 4. icon hexes (right lens, outer column)

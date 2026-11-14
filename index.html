@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -65,64 +65,64 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <header>
     <h1>Focus Glasses</h1>
-    <a href="lab.html">기기별 비교 실험실 →</a>
-    <p>쓰는 순간 작업 대상과 손만 남기고, 나머지 시야를 블러하거나 학습 공간으로 바꿉니다. 착용자 시점으로 보여주는 데모입니다.</p>
+    <a href="lab.html">Device comparison lab →</a>
+    <p>The moment you put them on, only your task and your hands stay sharp. Everything else blurs away or turns into a study space. Shown from the wearer's eyes.</p>
   </header>
 
   <div id="stage">
-    <canvas id="view" aria-label="안경을 쓴 사람의 시야. 사물을 탭하면 남길지 지울지 바뀝니다."></canvas>
+    <canvas id="view" aria-label="The view through the glasses. Tap an object to keep or remove it."></canvas>
     <div id="notice" role="status" aria-live="polite"></div>
-    <div id="status">불러오는 중</div>
+    <div id="status">Loading</div>
   </div>
 
-  <section class="panel" aria-label="조작">
+  <section class="panel" aria-label="Controls">
     <div class="group">
-      <h2>착용</h2>
+      <h2>Wear</h2>
       <div class="row">
-        <button class="btn primary" id="wearBtn" type="button" aria-pressed="false">착용</button>
-        <button class="btn" id="peekBtn" type="button" aria-pressed="false">원본 보기 (누르고 있기)</button>
-        <button class="btn" id="fsBtn" type="button">전체 화면</button>
+        <button class="btn primary" id="wearBtn" type="button" aria-pressed="false">Put on</button>
+        <button class="btn" id="peekBtn" type="button" aria-pressed="false">Hold for real view</button>
+        <button class="btn" id="fsBtn" type="button">Full screen</button>
       </div>
-      <p class="hint" id="tapHint">화면 속 사물을 탭하면 남길지 지울지 바뀝니다. 휴대폰이나 모니터를 남겨 보세요.</p>
+      <p class="hint" id="tapHint">Tap an object in the view to keep or remove it. Try keeping the phone or a monitor.</p>
     </div>
 
     <div class="group">
-      <h2>시야 처리</h2>
+      <h2>View</h2>
       <div class="row" id="modeSeg">
-        <button class="btn" type="button" data-mode="blur" aria-pressed="true">블러</button>
-        <button class="btn" type="button" data-mode="space" aria-pressed="false">학습 공간</button>
+        <button class="btn" type="button" data-mode="blur" aria-pressed="true">Blur</button>
+        <button class="btn" type="button" data-mode="space" aria-pressed="false">Study space</button>
       </div>
       <div class="row" id="spaceRow" hidden>
         <span id="spaceSeg" class="row">
-          <button class="btn" type="button" data-space="library" aria-pressed="true">열람실</button>
-          <button class="btn" type="button" data-space="window" aria-pressed="false">창가 스터디룸</button>
-          <button class="btn" type="button" data-space="night" aria-pressed="false">밤 서재</button>
+          <button class="btn" type="button" data-space="library" aria-pressed="true">Reading room</button>
+          <button class="btn" type="button" data-space="window" aria-pressed="false">Window study</button>
+          <button class="btn" type="button" data-space="night" aria-pressed="false">Night study</button>
         </span>
       </div>
-      <label class="sl" for="strength"><span>캔슬링 강도</span><input type="range" id="strength" min="0" max="100" value="90"><output id="strengthOut">90%</output></label>
-      <label class="chk" for="hudChk"><input type="checkbox" id="hudChk" checked> HUD 표시</label>
+      <label class="sl" for="strength"><span>Cancelling strength</span><input type="range" id="strength" min="0" max="100" value="90"><output id="strengthOut">90%</output></label>
+      <label class="chk" for="hudChk"><input type="checkbox" id="hudChk" checked> Show HUD</label>
     </div>
 
     <div class="group">
-      <h2>입력</h2>
+      <h2>Input</h2>
       <div class="row" id="srcRow">
-        <button class="btn" id="srcDemo" type="button" data-src="demo" aria-pressed="true">데모 책상</button>
-        <label class="btn" for="file" data-src="file" aria-pressed="false">영상·사진 불러오기</label>
+        <button class="btn" id="srcDemo" type="button" data-src="demo" aria-pressed="true">Demo desk</button>
+        <label class="btn" for="file" data-src="file" aria-pressed="false">Load video or photo</label>
         <input type="file" id="file" accept="video/*,image/*" class="vh">
-        <button class="btn" id="camBtn" type="button" data-src="camera" aria-pressed="false">카메라</button>
+        <button class="btn" id="camBtn" type="button" data-src="camera" aria-pressed="false">Camera</button>
       </div>
-      <p class="hint">카메라는 이 페이지를 로컬 서버나 GitHub Pages에서 열었을 때만 켜집니다. 내 영상에서는 손 인식과 머리 움직임 추적이 실제로 돌아갑니다.</p>
+      <p class="hint">The camera only turns on when this page is served from localhost or GitHub Pages. With your own video, hand tracking and head-motion tracking run for real.</p>
     </div>
   </section>
 
   <section class="notes" aria-labelledby="h-notes">
-    <h2 id="h-notes">이 화면에서 실제인 것과 연출인 것</h2>
+    <h2 id="h-notes">What is real here and what is staged</h2>
     <ul>
-      <li>실제 1인칭 사진 위에서 동작합니다. <span>노트북·모니터·휴대폰 등 9개 사물 마스크는 손 랜드마크와 GrabCut으로 미리 계산했습니다.</span></li>
-      <li>블러는 노트북과 손을 지운 배경판에 렌즈 블러를 걸어 만듭니다. <span>그래서 남긴 물체 주변에 번짐(halo)이 생기지 않습니다.</span></li>
-      <li>학습 공간은 같은 원근(소실점)으로 렌더링한 배경판입니다. <span>남긴 물체에는 접지 그림자와 공간 조명색을 입혀 합성 티를 줄였습니다.</span></li>
-      <li>휴대폰·메신저 알림은 연출입니다. <span>지운 사물에서 알림이 뜨면 시야에서는 흐린 빛만 남고 HUD에 보류로 쌓입니다.</span></li>
-      <li>이렇게 보이는 건 패스스루 기기 기준입니다. <span>빛을 더하기만 하는 Meta·Galaxy 글라스에서는 배경을 지울 수 없습니다.</span></li>
+      <li>It runs on a real first-person photo. <span>Masks for 9 objects (laptop, monitors, phone and more) were precomputed from hand landmarks and GrabCut.</span></li>
+      <li>Blur comes from a clean plate with the laptop and hands removed, then a lens blur. <span>That is why kept objects get no halo around them.</span></li>
+      <li>Study spaces are plates rendered with the photo's vanishing point. <span>Kept objects get a contact shadow and the room's light color so they sit in the scene.</span></li>
+      <li>The phone and chat alerts are staged. <span>When a removed object lights up, you only see a soft glow, and the HUD holds the alert.</span></li>
+      <li>This look assumes a passthrough device. <span>Meta and Galaxy glasses can only add light, so they cannot erase the background.</span></li>
     </ul>
   </section>
 </div>

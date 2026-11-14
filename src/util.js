@@ -19,7 +19,7 @@ export function loadImage(url) {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('이미지를 불러오지 못했습니다: ' + url));
+    img.onerror = () => reject(new Error('Could not load image: ' + url));
     img.src = url;
   });
 }
