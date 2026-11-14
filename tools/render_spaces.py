@@ -1,4 +1,5 @@
-"""usage: python3 tools/render_spaces.py assets/spaces
+"""usage: python3 tools/render_spaces.py assets/spaces          (full plates with a table)
+       python3 tools/render_spaces.py assets/spaces --far    (room beyond the desk only)
 
 Offline HDR renderer for defocused study-space plates (3:2, matches the demo photo).
 
@@ -11,6 +12,7 @@ import cv2, numpy as np, sys
 W, H = 1500, 1000
 VP = (0.545 * W, 0.24 * H)
 rng = np.random.default_rng(7)
+FAR_ONLY = False  # True: render only the room beyond the desk (no table), for compositing behind a real desk
 
 
 def disc(r):
@@ -152,6 +154,8 @@ def library():
     for x in np.linspace(0.1, 0.9, 5):
         spot(far, x * W + rng.uniform(-20, 20), 0.07 * H, 0.008 * W, rgb('#ffd29a'), 14.0)
     far = lens_blur(far, 0.024 * W)
+    if FAR_ONLY:
+        return finish(far, {'library': 1.1, 'window': 0.85, 'night': 1.25}['library'], np.array([0.97, 1.0, 1.02], np.float32), vign=0.0)
     tex = wood_texture(2400, 1800, rgb('#6e4a30'), rgb('#3e2717'), plank=0.18)
     tab, m = table_layer(tex)
     tab = edge_and_reflections(tab, m, [(x * W, 0.5) for x in np.linspace(0.06, 0.94, 7)])
@@ -183,6 +187,8 @@ def window_room():
         rect(far, x * W - 0.02 * W, 0.4 * H, x * W + 0.02 * W, 0.47 * H, rgb('#e8e2d8'), 1.0)
     rect(far, 0.0, 0.44 * H, W, 0.5 * H, rgb('#c9c4bb'), 1.0)
     far = lens_blur(far, 0.022 * W)
+    if FAR_ONLY:
+        return finish(far, {'library': 1.1, 'window': 0.85, 'night': 1.25}['window'], np.array([0.97, 1.0, 1.02], np.float32), vign=0.0)
     tex = wood_texture(2400, 1800, rgb('#d6c2a2'), rgb('#bba27f'), plank=0.0)
     # window light falling on the table: soft stripes in table space
     th_, tw_ = tex.shape[:2]
@@ -216,6 +222,8 @@ def night_study():
     far = far + wash * lin(rgb('#ff9f4a')) * 0.5
     rect(far, 0.0, 0.44 * H, W, 0.5 * H, rgb('#1a120c'), 1.0)
     far = lens_blur(far, 0.024 * W)
+    if FAR_ONLY:
+        return finish(far, {'library': 1.1, 'window': 0.85, 'night': 1.25}['night'], np.array([0.97, 1.0, 1.02], np.float32), vign=0.0)
     tex = wood_texture(2400, 1800, rgb('#3e2a1e'), rgb('#1d130c'), plank=0.0)
     tab, m = table_layer(tex)
     tab = edge_and_reflections(tab, m, [(0.2 * W, 0.6), (0.5 * W, 0.15), (0.7 * W, 0.15)])
@@ -228,6 +236,8 @@ def night_study():
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
+    FAR_ONLY = '--far' in sys.argv
     for name, fn in [('library', library), ('window', window_room), ('night', night_study)]:
-        cv2.imwrite(f'{out}/{name}.jpg', fn(), [cv2.IMWRITE_JPEG_QUALITY, 86])
+        rng = np.random.default_rng(7)
+        cv2.imwrite(f"{out}/{'far_' if FAR_ONLY else ''}{name}.jpg", fn(), [cv2.IMWRITE_JPEG_QUALITY, 86])
         print('wrote', name)

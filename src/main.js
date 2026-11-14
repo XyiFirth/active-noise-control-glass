@@ -1,6 +1,6 @@
 // Focus Glasses: realistic through-the-glasses view of visual noise cancelling.
 import { clamp, easeInOut, mk, loadImage, rrect, FILTER_OK, cheapBlur } from './util.js';
-import { makeGlasses } from './glasses.js';
+import { makeGlasses, drawPutOn } from './glasses.js';
 import { drawHUD, drawTaskBrackets } from './hud.js';
 import { MotionTracker, handGeom } from './tracking.js';
 
@@ -8,10 +8,15 @@ const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
 const o = canvas.getContext('2d');
 
+// file: full plate with its own table (used for your own video); far: only the room beyond the desk (demo).
+// grade relights everything you keep so it belongs to the new room.
 const SPACES = {
-  library: { name: 'Reading room', file: 'assets/spaces/library.jpg', tint: '#ffb070', tintA: 0.12, dark: 0.05 },
-  window: { name: 'Window study', file: 'assets/spaces/window.jpg', tint: '#fff3e0', tintA: 0.05, dark: 0 },
-  night: { name: 'Night study', file: 'assets/spaces/night.jpg', tint: '#ff9a50', tintA: 0.16, dark: 0.3 },
+  library: { name: 'Reading room', file: 'assets/spaces/library.jpg', far: 'assets/spaces/far_library.jpg', tint: '#ffb070', tintA: 0.12, dark: 0.05,
+    grade: { mul: '#ffd6ad', mulA: 0.5, glow: [0.22, 0.05, 0.75, 'rgba(255,190,120,0.22)'], screen: 0.55 } },
+  window: { name: 'Window study', file: 'assets/spaces/window.jpg', far: 'assets/spaces/far_window.jpg', tint: '#fff3e0', tintA: 0.05, dark: 0,
+    grade: { mul: '#eef3f9', mulA: 0.3, glow: [0.5, -0.1, 0.9, 'rgba(255,255,255,0.16)'], screen: 0.3 } },
+  night: { name: 'Night study', file: 'assets/spaces/night.jpg', far: 'assets/spaces/far_night.jpg', tint: '#ff9a50', tintA: 0.16, dark: 0.3,
+    grade: { mul: '#4d5672', mulA: 0.85, glow: [0.16, 0.78, 0.6, 'rgba(255,150,80,0.42)'], screen: 0.85 } },
 };
 
 const S = {
@@ -63,7 +68,7 @@ const EVENTS = [
 class DemoSource {
   constructor(a) {
     Object.assign(this, a);
-    this.kind = 'demo'; this.w = SW; this.h = SH;
+    this.kind = 'demo'; this.w = SW; this.h = SH; this.shadowAlpha = 0; this.bases = {};
     this.keep = new Set(['hands', 'laptop']);
     this.keepC = mk(SW, SH); this.shadowC = mk(SW, SH);
     this.alpha = {};
@@ -119,7 +124,20 @@ class DemoSource {
     }
   }
   drawPeriph(x) { x.drawImage(this.blurs[0], 0, 0, SW, SH); }
-  drawPlate(x, plate) { x.drawImage(plate, 0, 0, SW, SH); }
+  // the real desk with the clutter removed, and the room beyond its far edge swapped for the space
+  drawPlate(x, plate, name) {
+    if (!plate.far) return;
+    if (!this.bases[name]) {
+      const c = mk(this.clean.width, this.clean.height), cx = c.getContext('2d');
+      const r = mk(c.width, c.height), rx = r.getContext('2d');
+      rx.drawImage(plate.far, 0, 0, r.width, r.height);
+      rx.globalCompositeOperation = 'destination-in'; rx.drawImage(this.far, 0, 0, r.width, r.height);
+      cx.drawImage(this.clean, 0, 0); cx.drawImage(r, 0, 0);
+      this.bases[name] = c;
+    }
+    x.drawImage(this.bases[name], 0, 0, SW, SH);
+  }
+  screenQuad() { return this.keep.has('laptop') ? [[260, 132], [430, 132], [432, 226], [259, 228]] : null; }
   rebuild() {
     const k = this.keepC.getContext('2d');
     k.clearRect(0, 0, SW, SH);
@@ -161,10 +179,16 @@ class DemoSource {
 }
 
 async function loadDemo() {
-  const [desk, b1, b2, b3, meta] = await Promise.all([
+  const [desk, b1, b2, b3, clean, farImg, meta] = await Promise.all([
     loadImage('assets/demo/desk.jpg'), loadImage('assets/demo/desk_blur1.jpg'), loadImage('assets/demo/desk_blur2.jpg'), loadImage('assets/demo/desk_blur3.jpg'),
+    loadImage('assets/demo/desk_clean.jpg'), loadImage('assets/demo/far.png'),
     fetch('assets/demo/masks/objects.json').then((r) => r.json()),
   ]);
+  const far = mk(SW, SH), fx = far.getContext('2d', { willReadFrequently: true });
+  fx.drawImage(farImg, 0, 0, SW, SH);
+  const fd = fx.getImageData(0, 0, SW, SH);
+  for (let i = 0; i < fd.data.length; i += 4) { fd.data[i + 3] = fd.data[i]; fd.data[i] = fd.data[i + 1] = fd.data[i + 2] = 255; }
+  fx.putImageData(fd, 0, 0);
   const masks = {}, alpha = {}, area = {};
   await Promise.all(meta.map(async (m) => {
     const img = await loadImage(`assets/demo/masks/${m.id}.png`);
@@ -175,7 +199,7 @@ async function loadDemo() {
     x.putImageData(id, 0, 0);
     masks[m.id] = c; alpha[m.id] = a; area[m.id] = s;
   }));
-  const d = new DemoSource({ desk, blurs: [b1, b2, b3], meta, masks });
+  const d = new DemoSource({ desk, blurs: [b1, b2, b3], clean, far, meta, masks });
   d.alpha = alpha; d.area = area;
   return d;
 }
@@ -215,7 +239,7 @@ class MediaSource {
     this.keepC = mk(this.mw, this.mh); this.shadowC = mk(this.mw, this.mh);
     this.tracker = new MotionTracker(); this.tracker.resize(this.w, this.h);
     this.hands = []; this.handsT = 0; this.zone = null; this.autoZone = null; this.autoA = 0;
-    this.env = { x: 0, y: 0 }; this.lastVT = -1; this.frames = 0; this.keepArea = 0.3;
+    this.env = { x: 0, y: 0 }; this.lastVT = -1; this.frames = 0; this.keepArea = 0.3; this.shadowAlpha = 0.42;
   }
   matrix() { return coverMatrix(this.w, this.h, 1, 0.5); }
   fresh() {
@@ -283,7 +307,9 @@ class MediaSource {
     const ga = x.globalAlpha; x.globalAlpha = ga * clamp(level * 1.25); x.drawImage(this.blurC, 0, 0, this.w, this.h); x.globalAlpha = ga;
   }
   drawPeriph(x) { this.drawBlur(x, 0.35); }
-  drawPlate(x, plate) {
+  screenQuad() { return null; }
+  drawPlate(x, plates) {
+    const plate = plates.full; if (!plate) return;
     const m = 0.14, bw = this.w * (1 + 2 * m), bh = this.h * (1 + 2 * m);
     const s = Math.max(bw / plate.width, bh / plate.height), pw = plate.width * s, ph = plate.height * s;
     const ox = clamp(this.env.x, -m * this.w, m * this.w), oy = clamp(this.env.y, -m * this.h, m * this.h);
@@ -310,7 +336,7 @@ class MediaSource {
 /* ---------------- plates ---------------- */
 const plates = {};
 async function plate(name) {
-  if (!plates[name]) plates[name] = loadImage(SPACES[name].file);
+  if (!plates[name]) plates[name] = Promise.all([loadImage(SPACES[name].file), loadImage(SPACES[name].far)]).then(([full, far]) => ({ full, far }));
   return plates[name];
 }
 let plateImg = null;
@@ -326,9 +352,9 @@ function render(now) {
   S.wear += clamp(S.wearTarget - S.wear, -step, step);
   if (S.wear >= 1 && !S.wornAt) S.wornAt = now;
   if (S.wear <= 0) S.wornAt = 0;
-  const frameIn = easeInOut(clamp(S.wear / 0.32));
-  const cancelIn = easeInOut(clamp((S.wear - 0.22) / 0.42));
-  const hudIn = clamp((S.wear - 0.55) / 0.45);
+  const frameIn = easeInOut(clamp(S.wear / 0.35));
+  const cancelIn = easeInOut(clamp((S.wear - 0.3) / 0.4));
+  const hudIn = clamp((S.wear - 0.6) / 0.4);
   const level = cancelIn * S.strength;
 
   src.update(now, t);
@@ -348,37 +374,31 @@ function render(now) {
     bgX.globalCompositeOperation = 'source-over';
   } else {
     bgX.drawImage(raw, 0, 0);
-    const pa = cancelIn * clamp(S.strength / 0.9);
-    if (plateImg && pa > 0) {
+    const k = clamp(S.strength / 0.9);
+    if (plateImg && cancelIn > 0) {
       tmpX.setTransform(1, 0, 0, 1, 0, 0); tmpX.globalCompositeOperation = 'copy';
-      tmpX.setTransform(M); src.drawPlate(tmpX, plateImg); tmpX.setTransform(1, 0, 0, 1, 0, 0);
-      if (cancelIn < 1) {   // top-down sweep while the space loads in
-        const y = (cancelIn * 1.3 - 0.15) * H;
-        const gr = tmpX.createLinearGradient(0, y - 0.12 * H, 0, y + 0.02 * H);
+      tmpX.setTransform(M); src.drawPlate(tmpX, plateImg, S.space); tmpX.setTransform(1, 0, 0, 1, 0, 0);
+      if (cancelIn < 1) {   // the new room settles in from the far wall toward you
+        const y = (cancelIn * 1.35 - 0.2) * H;
+        const gr = tmpX.createLinearGradient(0, y - 0.18 * H, 0, y + 0.02 * H);
         gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
         tmpX.globalCompositeOperation = 'destination-in'; tmpX.fillStyle = gr; tmpX.fillRect(0, 0, W, H);
       }
       tmpX.globalCompositeOperation = 'source-over';
-      bgX.globalAlpha = clamp(S.strength / 0.9);
-      bgX.drawImage(tmp, 0, 0); bgX.globalAlpha = 1;
-      if (cancelIn < 1) {
-        const y = (cancelIn * 1.3 - 0.15) * H;
-        const gr = bgX.createLinearGradient(0, y - 0.03 * H, 0, y + 0.01 * H);
-        gr.addColorStop(0, 'rgba(160,220,255,0)'); gr.addColorStop(0.8, `rgba(160,220,255,${0.22 * (1 - cancelIn)})`); gr.addColorStop(1, 'rgba(160,220,255,0)');
-        bgX.fillStyle = gr; bgX.fillRect(0, y - 0.03 * H, W, 0.04 * H);
+      bgX.globalAlpha = k; bgX.drawImage(tmp, 0, 0); bgX.globalAlpha = 1;
+      if (src.shadowAlpha) {
+        bgX.globalAlpha = src.shadowAlpha * cancelIn * k; bgX.setTransform(M);
+        bgX.drawImage(src.shadowC, 0, 0, sw, sh);
+        bgX.setTransform(1, 0, 0, 1, 0, 0); bgX.globalAlpha = 1;
       }
-      // contact shadow of what we keep, so it sits on the new table
-      bgX.globalAlpha = 0.42 * pa; bgX.setTransform(M);
-      bgX.drawImage(src.shadowC, 0, 0, sw, sh);
-      bgX.setTransform(1, 0, 0, 1, 0, 0); bgX.globalAlpha = 1;
     }
   }
 
-  // 3. kept foreground (task + hands), relit to match the space
+  // 3. kept foreground (task, hands and anything you chose to keep)
   fgX.setTransform(1, 0, 0, 1, 0, 0); fgX.globalCompositeOperation = 'copy';
   fgX.setTransform(M); fgX.drawImage(src.keepC, 0, 0, sw, sh); fgX.setTransform(1, 0, 0, 1, 0, 0);
   fgX.globalCompositeOperation = 'source-in'; fgX.drawImage(raw, 0, 0);
-  if (S.mode === 'space') {
+  if (S.mode === 'space' && src.kind !== 'demo') {
     const sp = SPACES[S.space];
     fgX.globalCompositeOperation = 'source-atop';
     fgX.globalAlpha = sp.tintA * cancelIn; fgX.fillStyle = sp.tint; fgX.fillRect(0, 0, W, H);
@@ -387,8 +407,26 @@ function render(now) {
   }
   fgX.globalCompositeOperation = 'source-over';
 
+  procX.globalCompositeOperation = 'source-over'; procX.globalAlpha = 1;
   procX.drawImage(bg, 0, 0);
   procX.drawImage(fg, 0, 0);
+  // relight the whole view for the new room; the laptop screen keeps its own glow
+  if (S.mode === 'space' && src.kind === 'demo' && cancelIn > 0) {
+    const gr = SPACES[S.space].grade, k = cancelIn * clamp(S.strength / 0.9);
+    procX.globalCompositeOperation = 'multiply'; procX.globalAlpha = gr.mulA * k; procX.fillStyle = gr.mul; procX.fillRect(0, 0, W, H);
+    const [gx, gy, gr2, gc] = gr.glow, rg = procX.createRadialGradient(gx * W, gy * H, 0, gx * W, gy * H, gr2 * W);
+    rg.addColorStop(0, gc); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    procX.globalCompositeOperation = 'screen'; procX.globalAlpha = k; procX.fillStyle = rg; procX.fillRect(0, 0, W, H);
+    procX.globalCompositeOperation = 'source-over'; procX.globalAlpha = 1;
+    const q = src.screenQuad();
+    if (q) {
+      procX.save(); procX.beginPath();
+      q.forEach(([px, py], i) => { const p = M.transformPoint(new DOMPoint(px, py)); i ? procX.lineTo(p.x, p.y) : procX.moveTo(p.x, p.y); });
+      procX.closePath(); procX.clip();
+      procX.globalAlpha = gr.screen * k; procX.drawImage(raw, 0, 0);
+      procX.restore(); procX.globalAlpha = 1;
+    }
+  }
   if (S.flash && src.masks) {
     const age = (now - S.flash.t0) / 1000;
     if (age < 1.2) {
@@ -400,30 +438,22 @@ function render(now) {
     } else S.flash = null;
   }
 
-  // 4. final: periphery, lenses, frames, HUD
-  o.setTransform(1, 0, 0, 1, 0, 0);
+  // 4. what reaches the eye: no lenses or frames to look at, only the processed view
+  //    fading into raw reality at the far edges, plus the frames passing by while you put them on
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
   o.drawImage(raw, 0, 0);
-  if (frameIn > 0) {
-    o.globalAlpha = 0.35 * frameIn; o.setTransform(M); src.drawPeriph(o); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1;
-    o.fillStyle = `rgba(0,0,0,${0.1 * frameIn})`; o.fillRect(0, 0, W, H);
-    const ty = (1 - frameIn) * 0.85 * H, sc = 1 + (1 - frameIn) * 0.3;
-    o.save();
-    o.translate(W / 2, H / 2 + ty); o.scale(sc, sc); o.translate(-W / 2, -H / 2);
-    // processed view through the lenses and the soft overlap region below the bridge
-    const F = o.getTransform();
-    tmpX.setTransform(1, 0, 0, 1, 0, 0); tmpX.globalCompositeOperation = 'copy'; tmpX.drawImage(S.peek ? raw : proc, 0, 0);
-    tmpX.globalCompositeOperation = 'destination-in'; tmpX.setTransform(F); tmpX.drawImage(G.gapMask, 0, 0);
-    tmpX.setTransform(1, 0, 0, 1, 0, 0); tmpX.globalCompositeOperation = 'source-over';
-    o.setTransform(1, 0, 0, 1, 0, 0); o.drawImage(tmp, 0, 0); o.setTransform(F);
-    o.save(); o.clip(G.lenses);
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.drawImage(S.peek ? raw : proc, 0, 0);
-    o.restore();
-    if (FILTER_OK && frameIn < 1) o.filter = `blur(${((1 - frameIn) * 0.008 * W).toFixed(1)}px)`;
-    o.drawImage(G.overlay, 0, 0);
-    o.drawImage(G.frame, 0, 0);
-    o.filter = 'none';
-    o.restore();
+  if (frameIn > 0 && !S.peek) {
+    o.globalAlpha = 0.3 * frameIn; o.setTransform(M); src.drawPeriph(o); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1;
+    tmpX.setTransform(1, 0, 0, 1, 0, 0); tmpX.globalCompositeOperation = 'copy'; tmpX.drawImage(proc, 0, 0);
+    tmpX.globalCompositeOperation = 'destination-in'; tmpX.drawImage(G.coverage, 0, 0);
+    tmpX.globalCompositeOperation = 'source-over';
+    o.globalAlpha = frameIn; o.drawImage(tmp, 0, 0);
+    o.globalAlpha = frameIn; o.drawImage(G.residual, 0, 0); o.globalAlpha = 1;
+  }
+  const putP = clamp(S.wear / 0.42);
+  if (putP > 0 && putP < 1) {
+    o.fillStyle = `rgba(0,0,0,${0.1 * Math.sin(Math.PI * putP)})`; o.fillRect(0, 0, W, H);
+    drawPutOn(o, G, putP);
   }
   if (hudIn > 0 && S.hud && !S.peek) {
     drawTaskBrackets(o, G, src.taskQuad(M), src.kind === 'demo' ? 'Task · Laptop' : 'Work area', easeInOut(clamp((hudIn - 0.2) / 0.5)));

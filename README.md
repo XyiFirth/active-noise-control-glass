@@ -2,7 +2,9 @@
 
 Visual noise cancelling for smart glasses. Keeps your hands and task sharp, blurs the rest or swaps it for a study space. Wearer's-eye web prototype.
 
-The demo is called **Focus Glasses**. The moment you put the glasses on, only your task and your hands stay sharp. Everything else blurs away or turns into a study space, shown through the lenses from the wearer's point of view.
+The demo is called **Focus Glasses**. The moment you put the glasses on, only your task and your hands stay sharp. Everything else blurs away or turns into a study space, shown from the wearer's point of view.
+
+There are no frames on screen. Worn glasses sit too close to the eye to be in focus, so the demo only shows them passing as a dark blur while you put them on, then a faint shadow at the edge of vision.
 
 It is a static web page with no build step, so any static server can run it.
 
@@ -23,12 +25,12 @@ Camera input only works on `localhost` or over HTTPS (for example GitHub Pages).
 
 ## Pipeline
 
-1. **Keep mask.** For the demo photo, masks for 9 objects are precomputed (hand landmarks + GrabCut). For your own video or camera, it is built live from MediaPipe hand tracking and a work area you drag out.
+1. **Keep mask.** For the demo photo, masks for 14 objects are precomputed (hand landmarks + GrabCut). For your own video or camera, it is built live from MediaPipe hand tracking and a work area you drag out.
 2. **Head-motion compensation.** Keyframe SAD matching with sub-pixel refinement estimates whole-frame motion, so the work area and the study space stay locked to the world.
 3. **Background**
    - Blur: a clean plate with the laptop and hands removed gets a disc (lens) blur at three strengths, mixed by the strength slider. Kept objects get no halo.
-   - Study space: HDR bokeh plates rendered with the same vanishing point as the photo. Kept objects get a contact shadow and the room's light color.
-4. **Glasses.** Frames, lens reflections, coating tint and HUD are drawn on canvas. Outside the lenses, the real world is left as it is.
+   - Study space: only the room beyond the desk changes. Desk clutter is removed from a clean plate (multi-scale normalized-convolution fill), the far room is an HDR bokeh plate, and the whole view is relit for the new room while the laptop screen keeps its glow.
+4. **Wearing.** No frames are drawn once the glasses are on. The processed view covers the field of view and fades into raw reality at the far corners; the head-locked HUD floats in the periphery, clear of the task.
 
 ## Layout
 
@@ -36,12 +38,12 @@ Camera input only works on `localhost` or over HTTPS (for example GitHub Pages).
 index.html            wearer's-eye demo
 lab.html              device comparison lab
 src/main.js           state, inputs (demo / video / camera), compositing
-src/glasses.js        frames, lenses, overlap region between the lenses
+src/glasses.js        put-on blur of the frames, field-of-view coverage, edge shadow
 src/hud.js            HUD and task brackets
 src/tracking.js       head-motion estimation, hand geometry
 src/util.js
-assets/demo/          demo photo, blur levels, object masks (objects.json)
-assets/spaces/        three study-space plates
+assets/demo/          demo photo, blur levels, clean desk, far-room mask, object masks (objects.json)
+assets/spaces/        study-space plates (far_* = room beyond the desk, others include a table)
 vendor/mediapipe/     MediaPipe Tasks Vision bundle, wasm, hand landmark model (base64 JS)
 tools/                scripts that rebuild every asset
 ```
@@ -50,9 +52,12 @@ tools/                scripts that rebuild every asset
 
 ```bash
 pip install opencv-python-headless numpy
-python3 tools/build_masks.py desk.png             # assets/demo/masks/*
+python3 tools/build_masks.py desk.png             # assets/demo/masks/* (first 9 objects)
+python3 tools/build_scene.py desk.png             # 5 more objects + far-room mask
 python3 tools/build_blur.py desk.png assets/demo/masks assets/demo
-python3 tools/render_spaces.py assets/spaces      # three study spaces
+python3 tools/clean_plate.py desk.png             # clutter-free desk
+python3 tools/render_spaces.py assets/spaces      # plates with a table (your own video)
+python3 tools/render_spaces.py assets/spaces --far  # room beyond the desk (demo)
 ```
 
 `desk.png` is the original 626×417 photo. To use another photo, update the object polygons in `tools/build_masks.py` and the hand landmarks in `tools/demo_hands.json`.
