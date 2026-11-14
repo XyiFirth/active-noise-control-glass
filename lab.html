@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시각 노이즈 캔슬링 시뮬레이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: the stage is the wearer's field of view; controls sit beside it on wide screens and below it on phones */
+  --bg:#0f1217;
+  --surface:#171c23;
+  --line:#28303a;
+  --text:#e8ebef;
+  --muted:#9aa4b0;
+  --accent:#ffb547;
+  --mask:#59d0bf;
+  --warn:#ff7a59;
+  --font-display:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 16px 48px;display:grid;gap:18px}
+header{display:grid;gap:6px}
+header h1{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0;text-wrap:balance;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:65ch}
+.grid{display:grid;gap:18px;grid-template-columns:1fr;align-items:start}
+@media (min-width:900px){.grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.col{display:grid;gap:12px;min-width:0}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line)}
+#out{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.chip{position:absolute;left:10px;top:10px;font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(10,12,16,.72);border:1px solid rgba(255,255,255,.14);pointer-events:none}
+.status{position:absolute;right:10px;bottom:10px;font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(10,12,16,.72);color:var(--muted);pointer-events:none;max-width:70%;text-align:right}
+.status.ok{color:var(--mask)}
+.status.bad{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#3a4552}
+.btn.primary{background:var(--accent);color:#1b1408;border-color:var(--accent);font-weight:600}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{margin:0;color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px}
+.panel h2{font-family:var(--font-display);font-size:13px;font-weight:600;margin:0;color:var(--muted);letter-spacing:.02em}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{font:inherit;font-size:13px;line-height:1.3;text-align:left;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
+.seg button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,181,71,.08)}
+.seg.env{grid-template-columns:repeat(4,1fr)}
+@media (max-width:420px){.seg.env{grid-template-columns:1fr 1fr}}
+.desc{margin:0;font-size:13.5px;color:var(--text);max-width:65ch}
+.desc b{color:var(--accent);font-weight:600}
+.sl{display:grid;grid-template-columns:7.5em 1fr 3em;align-items:center;gap:10px;font-size:13.5px}
+.sl output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.chk input{accent-color:var(--mask);width:16px;height:16px}
+.meter{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:13.5px}
+.bar{grid-column:1 / -1;height:8px;border-radius:99px;background:#0b0e12;border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--mask);transition:width .15s linear}
+.bar i.hi{background:var(--warn)}
+.num{font-variant-numeric:tabular-nums;color:var(--muted)}
+.log{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:12.5px;color:var(--muted);min-height:4.5em}
+.log li{font-variant-numeric:tabular-nums}
+.log li b{color:var(--text);font-weight:500}
+.explain{display:grid;gap:14px}
+.explain h2{font-family:var(--font-display);font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.explain p{margin:0;max-width:70ch}
+.lead{font-size:15.5px}
+.lead b{color:var(--accent)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13.5px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12.5px;background:var(--surface)}
+tr:last-child td{border-bottom:none}
+.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.p-yes{color:var(--mask)}
+.p-part{color:var(--accent)}
+.p-no{color:var(--warn)}
+.src{font-size:12.5px;color:var(--muted);display:grid;gap:3px}
+.src a{color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>시각 노이즈 캔슬링 시뮬레이터</h1>
+    <p>손과 작업 영역만 남기고 나머지 시야를 다른 공간으로 바꿉니다. 같은 처리 결과를 기기별 디스플레이 방식으로 보여줘서, 글라스에서 어디까지 되는지 바로 비교할 수 있습니다.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <div class="stage">
+        <canvas id="out" width="640" height="360" aria-label="사용자 시야 시뮬레이션. 끌어서 작업 영역을 지정합니다."></canvas>
+        <div class="chip" id="chip">사용자 시야</div>
+        <div class="status" id="status">손 인식 모델 불러오는 중</div>
+      </div>
+      <div class="row">
+        <label class="btn primary" for="file">영상·사진 불러오기</label>
+        <input type="file" id="file" accept="video/*,image/*" class="vh">
+        <button class="btn" id="demoBtn" type="button">데모 장면</button>
+        <button class="btn" id="playBtn" type="button">일시정지</button>
+        <button class="btn" id="soundBtn" type="button" aria-pressed="false">공간 소리 켜기</button>
+      </div>
+      <p class="hint">화면을 끌어서 작업 영역을 지정하세요(탭하면 기본 크기). 지정하지 않으면 손 주변을 자동으로 남깁니다. 지정한 영역과 배경 공간은 고개를 돌려도 제자리에 고정됩니다. Ray-Ban Meta로 찍은 1인칭 영상을 그대로 넣어도 됩니다.</p>
+    </div>
+
+    <div class="col">
+      <section class="panel" aria-labelledby="h-mode">
+        <h2 id="h-mode">기기 디스플레이 방식</h2>
+        <div class="seg" id="modeSeg">
+          <button type="button" data-mode="passthrough" aria-pressed="true">패스스루<small>Vision Pro · Galaxy XR</small></button>
+          <button type="button" data-mode="dimming" aria-pressed="false">부분 디밍<small>Magic Leap 2</small></button>
+          <button type="button" data-mode="hud" aria-pressed="false">애드티브 HUD<small>Meta Ray-Ban Display</small></button>
+          <button type="button" data-mode="none" aria-pressed="false">디스플레이 없음<small>Galaxy Glasses · Ray-Ban Meta</small></button>
+        </div>
+        <p class="desc" id="modeDesc"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-env">
+        <h2 id="h-env">이동할 공간</h2>
+        <div class="seg env" id="envSeg">
+          <button type="button" data-env="library" aria-pressed="true">도서관</button>
+          <button type="button" data-env="night" aria-pressed="false">밤하늘</button>
+          <button type="button" data-env="forest" aria-pressed="false">안개 숲</button>
+          <button type="button" data-env="studio" aria-pressed="false">빈 방</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-ctrl">
+        <h2 id="h-ctrl">조절</h2>
+        <label class="sl" for="imm"><span>몰입도</span><input type="range" id="imm" min="0" max="100" value="100"><output id="immOut">100%</output></label>
+        <label class="sl" for="feather"><span>경계 부드럽기</span><input type="range" id="feather" min="0" max="40" value="14"><output id="featherOut">14px</output></label>
+        <label class="chk" for="autoKeep"><input type="checkbox" id="autoKeep" checked> 영역을 지정하지 않으면 손 주변도 유지</label>
+        <label class="chk" for="safety"><input type="checkbox" id="safety" checked> 큰 움직임이 있으면 배경 투과 (안전)</label>
+        <label class="chk" for="showMask"><input type="checkbox" id="showMask"> 유지 마스크 보기 (연구자 뷰)</label>
+        <div class="row"><button class="btn" id="clearZone" type="button">작업 영역 해제</button></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-noise">
+        <h2 id="h-noise">시각 노이즈 감지</h2>
+        <div class="meter">
+          <span>작업 영역 밖 움직임</span><b class="num" id="noiseVal">0</b>
+          <div class="bar"><i id="noiseBar"></i></div>
+        </div>
+        <ul class="log" id="log"><li>개입 기록이 여기에 쌓입니다.</li></ul>
+        <div class="num" id="stats" style="font-size:12px"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="explain" aria-labelledby="h-why">
+    <h2 id="h-why">글라스에서 바로 안 되는 이유</h2>
+    <p class="lead"><b>지금 판매 중인 Meta·Galaxy 글라스로는 배경을 지울 수 없습니다.</b> 카메라로 시각 노이즈를 감지하고, 소리나 작은 HUD로 주의를 되돌리는 데까지가 현실적인 범위입니다.</p>
+    <p>글라스의 웨이브가이드 디스플레이는 빛을 더하기만 합니다. 현실에서 들어오는 빛을 빼지 못하니 검은색은 투명하게 보이고, 배경은 그대로 남습니다. 배경을 가리려면 렌즈가 빛을 막아야 하는데(디밍), 이 기능이 있는 기기는 Magic Leap 2 같은 업무용 헤드셋 정도이고 그마저 해상도가 낮습니다. 진짜 공간 이동은 카메라 영상을 다시 그려주는 패스스루 기기에서만 됩니다.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>기기</th><th>배경 지우기</th><th>입력</th><th>출력으로 할 수 있는 것</th></tr></thead>
+        <tbody>
+          <tr><td>Galaxy XR</td><td><span class="pill p-yes">가능</span></td><td>앱이 카메라 권한으로 전면 카메라 스트림 접근</td><td>이 시뮬레이터 파이프라인을 그대로 이식</td></tr>
+          <tr><td>Vision Pro</td><td><span class="pill p-yes">가능</span></td><td>일반 앱은 카메라 원본 접근 제한</td><td>시스템 환경(Environments)과 손 투과 활용</td></tr>
+          <tr><td>Magic Leap 2</td><td><span class="pill p-part">부분</span></td><td>카메라, 손 추적</td><td>저해상도 영역 디밍 + 덧그리기, 경계가 번짐</td></tr>
+          <tr><td>Meta Ray-Ban Display</td><td><span class="pill p-no">불가</span></td><td>Device Access Toolkit으로 카메라 스트림</td><td>한쪽 눈 600×600 HUD에 집중 알림, 오디오</td></tr>
+          <tr><td>Galaxy Glasses</td><td><span class="pill p-no">불가</span></td><td>카메라, 마이크</td><td>디스플레이 없음, 소리로만 개입 (디스플레이형은 2027 예정)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>이 페이지의 처리 순서는 실제 기기 구현과 같습니다. 손 랜드마크 인식(MediaPipe) → 손·팔·작업 영역으로 유지 마스크 생성 → 전역 움직임 추정으로 작업 영역과 가상 공간을 세계에 고정 → 기기별 합성. 시각 노이즈 수치는 머리 움직임을 보정한 뒤 작업 영역 밖에서 남는 움직임량입니다.</p>
+    <div class="src">
+      <span>출처</span>
+      <a href="https://developers.meta.com/blog/build-for-display-glasses/">Meta, Build for display glasses (Device Access Toolkit 디스플레이 접근)</a>
+      <a href="https://wearables.developer.meta.com/docs/develop/dat/display-overview/">Meta Wearables, Display access overview</a>
+      <a href="https://developer-docs.magicleap.cloud/docs/guides/unity/display/unity-segmented-dimming/">Magic Leap 2, Segmented Dimming</a>
+      <a href="https://www.androidauthority.com/android-xr-camera-access-3526531/">Android Authority, Android XR camera access</a>
+      <a href="https://vr.org/samsung-android-xr-glasses">VR.org, Samsung Android XR Glasses</a>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const out = $('#out');
+const octx = out.getContext('2d');
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const FILTER_OK = typeof octx.filter === 'string';
+const FF = '"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+
+const MODES = {
+  passthrough: { chip: '패스스루', desc: '<b>카메라 영상을 화면에 다시 그리는 방식.</b> 픽셀 단위로 배경을 바꿀 수 있어 실제로 다른 공간에 있는 느낌이 납니다. Galaxy XR은 앱이 카메라 스트림에 접근할 수 있어 이 처리를 그대로 올릴 수 있습니다.' },
+  dimming: { chip: '부분 디밍', desc: '<b>렌즈 앞 디머가 구역별로 빛을 줄이고, 디스플레이가 공간을 덧그립니다.</b> 디머 해상도가 낮아(여기선 14칸) 작업 영역 주변에 실제 배경이 번져 보입니다.' },
+  hud: { chip: '애드티브 HUD', desc: '<b>빛을 더할 수만 있어서 배경은 그대로 보입니다.</b> 한쪽 눈, 약 20° 시야의 작은 창에 공간이 희미하게 겹칠 뿐입니다. 현실적인 쓰임은 집중 알림 같은 최소한의 UI입니다.' },
+  none: { chip: '디스플레이 없음', desc: '<b>눈에 보이는 건 바뀌지 않습니다.</b> 카메라로 시각 노이즈를 감지하고 소리로 개입하는 것까지가 범위입니다. 공간 소리를 켜면 개입을 들을 수 있습니다.' },
+};
+
+const S = {
+  mode: 'passthrough', env: 'library', imm: 1, feather: 14, showMask: false, safety: true,
+  source: null, playing: true, t0: performance.now(),
+  zone: null, autoZone: null, autoA: 0, zoneFlash: 0, drag: null,
+  hands: [], handsT: 0,
+  envOff: { x: 0, y: 0 }, T: { x: 0, y: 0 }, autoKeep: true,
+  noise: 0, noiseHiT: 0, noiseVHiT: 0, lastEvent: -1e9, alertUntil: 0, bt: 0, btUntil: 0,
+  maskDirty: true, softDirty: true,
+  frames: 0, fps: 0, fpsT: performance.now(), lastVT: -1, lastProc: 0, stillCount: 0,
+};
+
+let W = 640, H = 360, MW = 160, MH = 90;
+const GW = 160; let GH = 90;
+let cam, camX, maskC, maskX, soft, softX, tmp, tmpX, envV, envVX, gC, gX, dimC, dimX, pano = null;
+let curG, prevG = null, excl;
+const DGW = 14; let DGH = 8;
+
+function setSize(w, h) {
+  const s = 640 / Math.max(w, h);
+  W = Math.max(2, Math.round(w * s)); H = Math.max(2, Math.round(h * s));
+  out.width = W; out.height = H;
+  MW = Math.max(2, Math.round(W / 4)); MH = Math.max(2, Math.round(H / 4));
+  GH = Math.max(8, Math.round(GW * H / W));
+  DGH = Math.max(3, Math.round(DGW * H / W));
+  cam = mk(W, H); camX = cam.getContext('2d');
+  maskC = mk(MW, MH); maskX = maskC.getContext('2d', { willReadFrequently: true });
+  soft = mk(W, H); softX = soft.getContext('2d');
+  tmp = mk(W, H); tmpX = tmp.getContext('2d');
+  envV = mk(W, H); envVX = envV.getContext('2d');
+  gC = mk(GW, GH); gX = gC.getContext('2d', { willReadFrequently: true });
+  dimC = mk(DGW, DGH); dimX = dimC.getContext('2d');
+  curG = new Float32Array(GW * GH); prevG = null; refG = null; excl = new Uint8Array(GW * GH);
+  S.envOff = { x: 0, y: 0 }; S.T = { x: 0, y: 0 }; S.noise = 0; S.zone = null; S.autoZone = null; S.autoA = 0; S.hands = [];
+  buildPano();
+  S.maskDirty = true;
+}
+
+/* ---------- procedural environments (panorama wraps horizontally) ---------- */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function wrapX(EW, x, w, fn) { fn(x); if (x - w < 0) fn(x + EW); if (x + w > EW) fn(x - EW); }
+function glow(c, x, y, r, col) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+
+function drawLibrary(c, EW, EH, R) {
+  const u = EH / 600;
+  let g = c.createLinearGradient(0, 0, 0, EH); g.addColorStop(0, '#1d140e'); g.addColorStop(1, '#3a281b');
+  c.fillStyle = g; c.fillRect(0, 0, EW, EH);
+  const top = EH * 0.07, bottom = EH * 0.8, rows = 6, rh = (bottom - top) / rows;
+  const pal = ['#7a2e22', '#2f4a3a', '#8a6a3a', '#3b3f5c', '#6b4b2a', '#9c8a6a', '#5a2626', '#556b4f', '#7c5c3b', '#2c3a4f'];
+  for (let r = 0; r < rows; r++) {
+    const base = top + (r + 1) * rh - 6 * u;
+    let x = 0;
+    while (x < EW) {
+      const w = (7 + R() * 12) * u;
+      if (R() < 0.04) { x += w * 2.5; continue; }
+      const h = rh * (0.6 + R() * 0.32);
+      c.globalAlpha = 0.7 + R() * 0.3;
+      c.fillStyle = pal[(R() * pal.length) | 0];
+      c.fillRect(x, base - h, w - u, h);
+      c.fillStyle = 'rgba(255,220,160,0.16)';
+      c.fillRect(x, base - h + h * 0.14, w - u, 2 * u);
+      c.fillRect(x, base - h * 0.2, w - u, 1.5 * u);
+      c.globalAlpha = 1;
+      x += w;
+    }
+    c.fillStyle = '#24180f'; c.fillRect(0, base, EW, 8 * u);
+    c.fillStyle = 'rgba(255,210,150,.10)'; c.fillRect(0, base, EW, 1.5 * u);
+  }
+  for (let i = 0; i <= 8; i++) { c.fillStyle = '#170f0a'; c.fillRect(i * EW / 8 - 7 * u, top - 12 * u, 14 * u, bottom - top + 22 * u); }
+  g = c.createLinearGradient(0, bottom, 0, EH); g.addColorStop(0, '#2a1c12'); g.addColorStop(1, '#110b07');
+  c.fillStyle = g; c.fillRect(0, bottom + 8 * u, EW, EH - bottom);
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) { const x = (i + 0.5) * EW / 6, y = EH * (0.18 + R() * 0.15); wrapX(EW, x, EH * 0.45, (xx) => glow(c, xx, y, EH * 0.45, 'rgba(255,186,105,0.26)')); }
+  c.globalCompositeOperation = 'source-over';
+}
+
+function drawNight(c, EW, EH, R) {
+  const u = EH / 600, TAU = Math.PI * 2;
+  let g = c.createLinearGradient(0, 0, 0, EH);
+  g.addColorStop(0, '#03050d'); g.addColorStop(0.55, '#0b1430'); g.addColorStop(0.82, '#1c2a52'); g.addColorStop(1, '#26365e');
+  c.fillStyle = g; c.fillRect(0, 0, EW, EH);
+  const band = (x) => EH * 0.36 + Math.sin(x / EW * TAU) * EH * 0.12;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 140; i++) { const x = R() * EW, y = band(x) + (R() - 0.5) * EH * 0.14, r = (30 + R() * 70) * u; wrapX(EW, x, r, (xx) => glow(c, xx, y, r, i % 3 ? 'rgba(110,125,200,0.045)' : 'rgba(170,140,210,0.04)')); }
+  const n = Math.round(EW * EH / 650);
+  for (let i = 0; i < n; i++) {
+    const x = R() * EW, y = R() < 0.45 ? band(x) + (R() - 0.5) * EH * 0.16 : R() * EH * 0.82;
+    const r = (Math.pow(R(), 3) * 1.4 + 0.35) * u;
+    c.fillStyle = `rgba(255,255,255,${(0.3 + R() * 0.7).toFixed(2)})`;
+    c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  }
+  for (let i = 0; i < 26; i++) { const x = R() * EW, y = R() * EH * 0.7; wrapX(EW, x, 9 * u, (xx) => glow(c, xx, y, 9 * u, 'rgba(220,230,255,0.55)')); }
+  wrapX(EW, EW * 0.62, 130 * u, (xx) => glow(c, xx, EH * 0.2, 130 * u, 'rgba(210,222,255,0.22)'));
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = '#e9eefc'; c.beginPath(); c.arc(EW * 0.62, EH * 0.2, 20 * u, 0, TAU); c.fill();
+  const hills = (baseY, a1, f1, a2, f2, col) => {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, EH);
+    for (let x = 0; x <= EW; x += 6) c.lineTo(x, baseY + Math.sin(x / EW * TAU * f1) * a1 + Math.sin(x / EW * TAU * f2 + 1.3) * a2);
+    c.lineTo(EW, EH); c.closePath(); c.fill();
+  };
+  hills(EH * 0.8, EH * 0.04, 3, EH * 0.02, 7, '#0a1222');
+  hills(EH * 0.88, EH * 0.03, 5, EH * 0.015, 11, '#05080f');
+}
+
+function drawForest(c, EW, EH, R) {
+  const u = EH / 600;
+  let g = c.createLinearGradient(0, 0, 0, EH);
+  g.addColorStop(0, '#cfd9d3'); g.addColorStop(0.6, '#a2b2a8'); g.addColorStop(1, '#5a6b5f');
+  c.fillStyle = g; c.fillRect(0, 0, EW, EH);
+  const layers = [[70, 4, 9, '#a9b8af'], [46, 8, 16, '#81928a'], [28, 14, 26, '#4e5f54'], [14, 26, 46, '#2b3830']];
+  layers.forEach(([n, a, b, col], L) => {
+    const foot = EH * (0.84 + L * 0.035);
+    for (let i = 0; i < n; i++) {
+      const x = R() * EW, w = (a + R() * (b - a)) * u;
+      wrapX(EW, x, w, (xx) => {
+        c.fillStyle = col; c.beginPath();
+        c.moveTo(xx - w * 0.38, -10); c.lineTo(xx + w * 0.38, -10); c.lineTo(xx + w * 0.55, foot); c.lineTo(xx - w * 0.55, foot); c.closePath(); c.fill();
+        if (L >= 2 && R() < 0.5) { c.strokeStyle = col; c.lineWidth = w * 0.18; c.beginPath(); const by = EH * (0.2 + R() * 0.35); c.moveTo(xx, by); c.lineTo(xx + (R() < 0.5 ? -1 : 1) * w * 2.2, by - w * 1.6); c.stroke(); }
+      });
+    }
+    if (L < 3) { const f = c.createLinearGradient(0, EH * 0.2, 0, EH); f.addColorStop(0, 'rgba(222,232,226,0.10)'); f.addColorStop(1, 'rgba(222,232,226,0.32)'); c.fillStyle = f; c.fillRect(0, 0, EW, EH); }
+  });
+  g = c.createLinearGradient(0, EH * 0.88, 0, EH); g.addColorStop(0, '#3c4a40'); g.addColorStop(1, '#1d2620');
+  c.fillStyle = g; c.fillRect(0, EH * 0.9, EW, EH * 0.1);
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 6; i++) {
+    const x = (i + R()) * EW / 6, w = (40 + R() * 70) * u;
+    wrapX(EW, x, w + EH * 0.4, (xx) => { c.fillStyle = 'rgba(255,250,228,0.055)'; c.beginPath(); c.moveTo(xx, 0); c.lineTo(xx + w, 0); c.lineTo(xx + w + EH * 0.4, EH); c.lineTo(xx + EH * 0.4, EH); c.closePath(); c.fill(); });
+  }
+  c.globalCompositeOperation = 'source-over';
+}
+
+function drawStudio(c, EW, EH) {
+  const hz = EH * 0.64;
+  let g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#3f444b'); g.addColorStop(1, '#6e737b');
+  c.fillStyle = g; c.fillRect(0, 0, EW, hz);
+  g = c.createLinearGradient(0, hz, 0, EH); g.addColorStop(0, '#5f636a'); g.addColorStop(1, '#34373c');
+  c.fillStyle = g; c.fillRect(0, hz, EW, EH - hz);
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 4; i++) wrapX(EW, (i + 0.5) * EW / 4, EH * 0.5, (xx) => glow(c, xx, hz, EH * 0.5, 'rgba(255,255,255,0.07)'));
+  c.globalCompositeOperation = 'source-over';
+  c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, hz - 1, EW, 2);
+}
+
+function buildPano() {
+  const EW = W * 3, EH = Math.round(H * 1.7);
+  const raw = mk(EW, EH), c = raw.getContext('2d');
+  const R = rng({ library: 11, night: 23, forest: 37, studio: 41 }[S.env]);
+  ({ library: drawLibrary, night: drawNight, forest: drawForest, studio: drawStudio })[S.env](c, EW, EH, R);
+  if (FILTER_OK && S.env !== 'night') {
+    pano = mk(EW, EH); const p = pano.getContext('2d');
+    p.filter = 'blur(1.2px)'; p.drawImage(raw, 0, 0); p.filter = 'none';
+  } else pano = raw;
+}
+
+function drawEnvView() {
+  const EW = pano.width, EH = pano.height;
+  let ox = (EW / 3 - S.envOff.x) % EW; if (ox < 0) ox += EW;
+  const oy = Math.min(EH - H, Math.max(0, (EH - H) / 2 - S.envOff.y));
+  const w1 = Math.min(W, EW - ox);
+  envVX.drawImage(pano, ox, oy, w1, H, 0, 0, w1, H);
+  if (w1 < W) envVX.drawImage(pano, 0, oy, W - w1, H, w1, 0, W - w1, H);
+  const v = envVX.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.38)');
+  envVX.fillStyle = v; envVX.fillRect(0, 0, W, H);
+}
+
+/* ---------- demo scene: a desk with a notebook, people walking behind, slow head pan ---------- */
+function drawDemo(c, t) {
+  const px = Math.sin(t * 0.33) * W * 0.09, py = Math.sin(t * 0.21) * H * 0.025;
+  c.save(); c.translate(-px, -py);
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d9d3c7'); g.addColorStop(1, '#bdb4a4');
+  c.fillStyle = g; c.fillRect(-W * 0.3, -H * 0.3, W * 1.6, H * 1.6);
+  // window with drifting clouds
+  const wx = W * 0.05, wy = H * 0.07, ww = W * 0.22, wh = H * 0.36;
+  g = c.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, '#8fbde6'); g.addColorStop(1, '#dbeefb');
+  c.fillStyle = g; c.fillRect(wx, wy, ww, wh);
+  c.save(); c.beginPath(); c.rect(wx, wy, ww, wh); c.clip();
+  c.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < 3; i++) { const cx = wx + ((t * 9 + i * 70) % (ww + 80)) - 40, cy = wy + wh * (0.25 + i * 0.22); c.beginPath(); c.ellipse(cx, cy, 26, 9, 0, 0, 7); c.ellipse(cx + 16, cy - 5, 16, 8, 0, 0, 7); c.fill(); }
+  c.fillStyle = '#5f7f4f'; c.beginPath(); c.ellipse(wx + ww * 0.7, wy + wh, ww * 0.35, wh * 0.35, 0, 0, 7); c.fill();
+  c.restore();
+  c.strokeStyle = '#7b7266'; c.lineWidth = 5; c.strokeRect(wx, wy, ww, wh);
+  c.lineWidth = 3; c.beginPath(); c.moveTo(wx + ww / 2, wy); c.lineTo(wx + ww / 2, wy + wh); c.moveTo(wx, wy + wh / 2); c.lineTo(wx + ww, wy + wh / 2); c.stroke();
+  // wall screen with flicker
+  const sx = W * 0.36, sy = H * 0.1, sw = W * 0.19, sh = H * 0.22;
+  c.fillStyle = '#222'; c.fillRect(sx - 4, sy - 4, sw + 8, sh + 8);
+  const k = Math.floor(t * 2.5);
+  c.fillStyle = `hsl(${(k * 67) % 360},55%,${40 + (k % 3) * 10}%)`; c.fillRect(sx, sy, sw, sh);
+  c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(sx + sw * 0.1, sy + sh * 0.65, sw * (0.3 + (k % 4) * 0.12), sh * 0.1);
+  // poster and clock (texture for tracking)
+  c.fillStyle = '#2f4f6f'; c.fillRect(W * 0.62, H * 0.06, W * 0.1, H * 0.22);
+  c.fillStyle = '#e8b04a'; c.beginPath(); c.arc(W * 0.67, H * 0.13, H * 0.04, 0, 7); c.fill();
+  c.fillStyle = '#f2efe8'; c.fillRect(W * 0.63, H * 0.2, W * 0.08, H * 0.015);
+  c.fillStyle = '#fff'; c.strokeStyle = '#333'; c.lineWidth = 2; c.beginPath(); c.arc(W * 0.8, H * 0.13, H * 0.05, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(W * 0.8, H * 0.13); c.lineTo(W * 0.8 + Math.cos(t * 0.5) * H * 0.035, H * 0.13 + Math.sin(t * 0.5) * H * 0.035); c.stroke();
+  // shelf and door
+  c.fillStyle = '#8c7457'; c.fillRect(W * 0.86, H * 0.08, W * 0.12, H * 0.5);
+  c.fillStyle = '#6f5a43'; c.fillRect(W * 0.875, H * 0.11, W * 0.09, H * 0.44);
+  c.fillStyle = '#6b6158'; c.fillRect(W * 0.6, H * 0.36, W * 0.2, 5);
+  ['#c0503e', '#3e6fc0', '#e0c050', '#4e9a6a'].forEach((col, i) => { c.fillStyle = col; c.fillRect(W * 0.61 + i * W * 0.045, H * 0.36 - H * (0.06 + (i % 2) * 0.03), W * 0.03, H * (0.06 + (i % 2) * 0.03)); });
+  // people walking behind the desk
+  const walker = (phase, speed, col, dir) => {
+    const span = W * 1.5; let x = ((t * speed + phase) % span) - W * 0.25; if (dir < 0) x = W - x;
+    const y = H * 0.33 + Math.sin(t * 7 + phase) * 2;
+    c.fillStyle = '#c99a7c'; c.beginPath(); c.arc(x, y, H * 0.05, 0, 7); c.fill();
+    c.fillStyle = '#2a2420'; c.beginPath(); c.arc(x, y - H * 0.015, H * 0.05, Math.PI, 0); c.fill();
+    c.fillStyle = col; c.fillRect(x - H * 0.065, y + H * 0.055, H * 0.13, H * 0.34);
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let i = 0; i < 5; i++) c.fillRect(x - H * 0.065, y + H * (0.08 + i * 0.055), H * 0.13, H * 0.018);
+  };
+  walker(0, W * 0.11, '#4b505b', 1);
+  walker(W * 0.7, W * 0.08, '#7a5546', -1);
+  // someone passing close to the camera every 18 s
+  const cp = (((t - 6) % 18) + 18) % 18;
+  if (t > 6 && cp < 2.6) {
+    const x = -W * 0.25 + (cp / 2.6) * W * 1.5;
+    c.fillStyle = '#3d4452'; c.fillRect(x - W * 0.12, H * 0.2, W * 0.24, H * 0.5);
+    c.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let i = 0; i < 6; i++) c.fillRect(x - W * 0.12, H * (0.24 + i * 0.07), W * 0.24, H * 0.022);
+    c.fillStyle = '#c99a7c'; c.beginPath(); c.arc(x, H * 0.09, H * 0.1, 0, 7); c.fill();
+    c.fillStyle = '#2a2420'; c.beginPath(); c.arc(x, H * 0.06, H * 0.1, Math.PI, 0); c.fill();
+  }
+  // desk
+  g = c.createLinearGradient(0, H * 0.58, 0, H * 1.3); g.addColorStop(0, '#9a7650'); g.addColorStop(1, '#5e4429');
+  c.fillStyle = g; c.fillRect(-W * 0.3, H * 0.58, W * 1.6, H);
+  c.fillStyle = 'rgba(255,240,210,0.35)'; c.fillRect(-W * 0.3, H * 0.58, W * 1.6, 3);
+  // mug
+  c.fillStyle = '#e8e2d6'; c.fillRect(W * 0.12, H * 0.62, W * 0.06, H * 0.12); c.strokeStyle = '#e8e2d6'; c.lineWidth = 4; c.beginPath(); c.arc(W * 0.185, H * 0.68, H * 0.03, -1.4, 1.4); c.stroke();
+  // notebook (the task)
+  const nb = [[0.36, 0.66], [0.64, 0.66], [0.69, 0.98], [0.31, 0.98]].map(([a, b]) => [a * W, b * H]);
+  c.fillStyle = '#f7f5ef'; c.beginPath(); nb.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(80,120,180,0.35)'; c.lineWidth = 1;
+  for (let i = 1; i < 9; i++) { const f = i / 9, y = H * (0.66 + 0.32 * f), xl = W * (0.36 - 0.05 * f), xr = W * (0.64 + 0.05 * f); c.beginPath(); c.moveTo(xl, y); c.lineTo(xr, y); c.stroke(); }
+  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.moveTo(W * 0.5, H * 0.66); c.lineTo(W * 0.5, H * 0.98); c.stroke();
+  // handwriting that grows over time
+  const prog = (t * 0.6) % 6, line = Math.floor(prog), frac = prog - line;
+  c.strokeStyle = '#1f2b44'; c.lineWidth = 1.4;
+  let hx = 0, hy = 0;
+  for (let l = 0; l <= line; l++) {
+    const f = (l + 1.6) / 9, y = H * (0.66 + 0.32 * f) - 3, xl = W * (0.52 - 0.0 * f), xr = W * (0.62 + 0.04 * f);
+    const end = l < line ? 1 : frac; c.beginPath();
+    for (let s = 0; s <= end * 60; s++) { const x = xl + (xr - xl) * s / 60, yy = y + Math.sin(s * 1.7 + l) * 2.2; s ? c.lineTo(x, yy) : c.moveTo(x, yy); hx = x; hy = yy; }
+    c.stroke();
+  }
+  // hand + pen (stylized)
+  c.fillStyle = '#d9a98a';
+  c.beginPath(); c.ellipse(hx + W * 0.035, hy + H * 0.06, W * 0.035, H * 0.05, -0.6, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(hx + W * 0.03, hy + H * 0.08); c.lineTo(W * 0.86, H * 1.05); c.lineTo(W * 0.98, H * 1.05); c.lineTo(hx + W * 0.07, hy + H * 0.06); c.closePath(); c.fill();
+  c.strokeStyle = '#222'; c.lineWidth = 3; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + W * 0.05, hy - H * 0.06); c.stroke();
+  c.restore();
+}
+
+/* ---------- motion estimation and visual-noise measure ---------- */
+function toGray() {
+  gX.drawImage(cam, 0, 0, GW, GH);
+  const d = gX.getImageData(0, 0, GW, GH).data;
+  for (let i = 0, j = 0; i < curG.length; i++, j += 4) curG[i] = d[j] * 0.299 + d[j + 1] * 0.587 + d[j + 2] * 0.114;
+}
+function buildExcl() {
+  excl.fill(0);
+  const sx = GW / W, sy = GH / H, rs = [];
+  if (S.zone) rs.push(S.zone); else if (S.autoZone && S.autoA > 0.2) rs.push(S.autoZone);
+  for (const h of S.hands) rs.push(h.box);
+  for (const r of rs) {
+    const x0 = Math.max(0, Math.floor(r.x * sx) - 1), x1 = Math.min(GW, Math.ceil((r.x + r.w) * sx) + 1);
+    const y0 = Math.max(0, Math.floor(r.y * sy) - 1), y1 = Math.min(GH, Math.ceil((r.y + r.h) * sy) + 1);
+    for (let y = y0; y < y1; y++) excl.fill(1, y * GW + x0, y * GW + x1);
+  }
+}
+function estimate(A, B) {
+  // content shift d such that B(x) = A(x - d); SAD over background, equiangular sub-pixel fit
+  const R = 8, st = 2, n1 = 2 * R + 1, cost = new Float32Array(n1 * n1);
+  let best = Infinity, bx = 0, by = 0;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    let s = 0, n = 0;
+    for (let y = R; y < GH - R; y += st) {
+      const row = y * GW, prow = (y - dy) * GW - dx;
+      for (let x = R; x < GW - R; x += st) { if (excl[row + x]) continue; s += Math.abs(B[row + x] - A[prow + x]); n++; }
+    }
+    const c = n > 60 ? s / n : 1e9; cost[(dy + R) * n1 + dx + R] = c;
+    if (c < best) { best = c; bx = dx; by = dy; }
+  }
+  const at = (dx, dy) => cost[(dy + R) * n1 + dx + R];
+  const sub = (a, b, c) => { const den = 2 * (Math.max(a, c) - b); return den > 1e-6 ? Math.max(-0.5, Math.min(0.5, (a - c) / den)) : 0; };
+  const edge = Math.abs(bx) === R || Math.abs(by) === R || best > 1e8;
+  if (edge) return { dx: 0, dy: 0, edge: true };
+  return { dx: bx + sub(at(bx - 1, by), best, at(bx + 1, by)), dy: by + sub(at(bx, by - 1), best, at(bx, by + 1)), edge: false };
+}
+function movingRatio(P, C, ix, iy) {
+  // share of background pixels that changed after head-motion compensation (1px tolerance)
+  ix = Math.max(-8, Math.min(8, ix)); iy = Math.max(-8, Math.min(8, iy));
+  const M = Math.max(Math.abs(ix), Math.abs(iy)) + 2;
+  let mv = 0, n = 0;
+  for (let y = M; y < GH - M; y++) {
+    const row = y * GW;
+    for (let x = M; x < GW - M; x++) {
+      if (excl[row + x]) continue; n++;
+      const c = C[row + x]; let b = 1e9;
+      for (let ny = -1; ny <= 1; ny++) { const pr = (y - iy + ny) * GW + x - ix; for (let nx = -1; nx <= 1; nx++) { const v = Math.abs(c - P[pr + nx]); if (v < b) b = v; } }
+      if (b > 22) mv++;
+    }
+  }
+  return n > 60 ? mv / n : 0;
+}
+
+/* ---------- hands ---------- */
+let landmarker = null, lastTs = 0;
+function hull(pts) {
+  const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y), cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  up.pop(); lo.pop(); return lo.concat(up);
+}
+function handGeom(lm) {
+  const p = lm.map((q) => ({ x: q.x * W, y: q.y * H }));
+  const scale = Math.max(12, Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of p) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+  const ux = (p[0].x - p[9].x) / scale, uy = (p[0].y - p[9].y) / scale;
+  const pad = scale * 0.6;
+  return { p, hull: hull(p), scale, box: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 }, arm: [p[0].x, p[0].y, p[0].x + ux * scale * 5, p[0].y + uy * scale * 5] };
+}
+function runHands() {
+  if (!landmarker || !S.source || S.source.type === 'demo') { S.hands = []; return; }
+  const ts = Math.max(lastTs + 1, performance.now()); lastTs = ts;
+  let res; try { res = landmarker.detectForVideo(cam, ts); } catch (e) { return; }
+  const now = performance.now();
+  if (res && res.landmarks && res.landmarks.length) { S.hands = res.landmarks.map(handGeom); S.handsT = now; }
+  else if (now - S.handsT > 350) S.hands = [];
+}
+function updateAutoZone() {
+  if (S.zone) return;
+  if (!S.autoKeep) { S.autoA = 0; return; }
+  if (S.hands.length) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, sc = 0;
+    for (const h of S.hands) { x0 = Math.min(x0, h.box.x); y0 = Math.min(y0, h.box.y); x1 = Math.max(x1, h.box.x + h.box.w); y1 = Math.max(y1, h.box.y + h.box.h); sc += h.scale; }
+    const pad = (sc / S.hands.length) * 1.1;
+    const T = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+    const A = S.autoZone, k = 0.25;
+    S.autoZone = A ? { x: A.x + (T.x - A.x) * k, y: A.y + (T.y - A.y) * k, w: A.w + (T.w - A.w) * k, h: A.h + (T.h - A.h) * k } : T;
+    S.autoA = Math.min(1, S.autoA + 0.2);
+  } else S.autoA = Math.max(0, S.autoA - 0.025);
+}
+
+/* ---------- keep mask ---------- */
+function rrect(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function buildMask() {
+  const c = maskX, sx = MW / W, sy = MH / H;
+  c.clearRect(0, 0, MW, MH);
+  c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineJoin = 'round';
+  const z = S.zone || (S.autoA > 0 ? S.autoZone : null);
+  if (z) { c.globalAlpha = S.zone ? 1 : S.autoA; rrect(c, z.x * sx, z.y * sy, z.w * sx, z.h * sy, Math.min(z.w * sx, z.h * sy) * 0.2); c.fill(); c.globalAlpha = 1; }
+  for (const h of S.hands) {
+    c.lineWidth = h.scale * sx * 0.95;
+    c.beginPath(); c.moveTo(h.arm[0] * sx, h.arm[1] * sy); c.lineTo(h.arm[2] * sx, h.arm[3] * sy); c.stroke();
+    c.lineWidth = h.scale * sx * 0.45;
+    c.beginPath(); h.hull.forEach((q, i) => i ? c.lineTo(q.x * sx, q.y * sy) : c.moveTo(q.x * sx, q.y * sy)); c.closePath(); c.fill(); c.stroke();
+  }
+  S.maskDirty = false; S.softDirty = true;
+}
+function buildSoft() {
+  softX.clearRect(0, 0, W, H);
+  if (FILTER_OK && S.feather > 0) softX.filter = `blur(${(S.feather * 0.6).toFixed(1)}px)`;
+  softX.imageSmoothingEnabled = true;
+  softX.drawImage(maskC, 0, 0, W, H);
+  softX.filter = 'none';
+  S.softDirty = false;
+}
+function buildDimmer(level) {
+  const d = maskX.getImageData(0, 0, MW, MH).data;
+  const img = dimX.createImageData(DGW, DGH);
+  for (let gy = 0; gy < DGH; gy++) for (let gx = 0; gx < DGW; gx++) {
+    const xa = Math.floor(gx * MW / DGW), xb = Math.ceil((gx + 1) * MW / DGW), ya = Math.floor(gy * MH / DGH), yb = Math.ceil((gy + 1) * MH / DGH);
+    let m = 0;
+    for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) { const a = d[(y * MW + x) * 4 + 3]; if (a > m) m = a; }
+    img.data[(gy * DGW + gx) * 4 + 3] = Math.round(255 * level * (1 - m / 255));
+  }
+  dimX.putImageData(img, 0, 0);
+}
+
+/* ---------- per-frame processing ---------- */
+let refG = null, refT = { x: 0, y: 0 }, refAge = 0;
+function process(now) {
+  if (S.source.type === 'demo') drawDemo(camX, (now - S.t0) / 1000);
+  else camX.drawImage(S.source.el, 0, 0, W, H);
+  runHands();
+  updateAutoZone();
+  buildExcl();
+  toGray();
+  if (S.source.type !== 'image') {
+    if (!refG) { refG = new Float32Array(curG); refT = { x: S.T.x, y: S.T.y }; refAge = 0; }
+    else {
+      const m = estimate(refG, curG);
+      let T;
+      if (m.edge) { T = { x: S.T.x, y: S.T.y }; refG.set(curG); refT = { x: T.x, y: T.y }; refAge = 0; }
+      else {
+        T = { x: refT.x + m.dx, y: refT.y + m.dy }; refAge++;
+        if (Math.abs(m.dx) > 4 || Math.abs(m.dy) > 4 || refAge > 120) { refG.set(curG); refT = { x: T.x, y: T.y }; refAge = 0; }
+      }
+      const ix = T.x - S.T.x, iy = T.y - S.T.y; S.T = T;
+      const kx = W / GW, ky = H / GH;
+      S.envOff.x += ix * kx; S.envOff.y += iy * ky;
+      if (S.zone) { S.zone.x += ix * kx; S.zone.y += iy * ky; }
+      else if (S.autoZone && !S.hands.length) { S.autoZone.x += ix * kx; S.autoZone.y += iy * ky; }
+      if (prevG) { const v = Math.min(100, movingRatio(prevG, curG, Math.round(ix), Math.round(iy)) * 1400); S.noise += (v - S.noise) * 0.2; }
+    }
+  }
+  if (!prevG) prevG = new Float32Array(curG.length);
+  prevG.set(curG);
+  buildMask();
+  interventions(now);
+  S.frames++;
+}
+
+function srcTime() {
+  const s = S.source.type === 'video' ? S.source.el.currentTime : (performance.now() - S.t0) / 1000;
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+function logEvent(html) {
+  const ul = $('#log');
+  if (ul.dataset.init !== '1') { ul.innerHTML = ''; ul.dataset.init = '1'; }
+  const li = document.createElement('li'); li.innerHTML = html; ul.prepend(li);
+  while (ul.children.length > 4) ul.lastChild.remove();
+}
+function interventions(now) {
+  const n = S.noise;
+  S.noiseHiT = n > 30 ? S.noiseHiT + 1 : 0;
+  S.noiseVHiT = n > 65 ? S.noiseVHiT + 1 : 0;
+  if (S.noiseHiT === 10 && now - S.lastEvent > 5000) {
+    S.lastEvent = now; S.alertUntil = now + 2500; boostAudio();
+    const v = Math.round(n);
+    const msg = {
+      passthrough: '가려진 배경에서 움직임 감지, 몰입 유지',
+      dimming: '디밍 구역에서 움직임 감지, 경계에서 일부 보임',
+      hud: 'HUD에 집중 알림 표시',
+      none: soundOn ? '공간 소리를 키워 주의를 덮음' : '소리 개입 대기 (공간 소리를 켜면 들림)',
+    }[S.mode];
+    logEvent(`${srcTime()} · 노이즈 ${v} → <b>${msg}</b>`);
+  }
+  if (S.safety && S.noiseVHiT === 8 && (S.mode === 'passthrough' || S.mode === 'dimming')) {
+    S.btUntil = now + 2500;
+    logEvent(`${srcTime()} · 큰 움직임 → <b>배경 일부 투과 (안전)</b>`);
+  }
+  const target = now < S.btUntil ? 0.6 : 0;
+  S.bt += (target - S.bt) * 0.08;
+}
+
+/* ---------- composition per device ---------- */
+function envMinusMask() {
+  tmpX.globalCompositeOperation = 'copy'; tmpX.drawImage(envV, 0, 0);
+  tmpX.globalCompositeOperation = 'destination-out'; tmpX.drawImage(soft, 0, 0);
+  tmpX.globalCompositeOperation = 'source-over';
+}
+function render(now) {
+  if (S.maskDirty) buildMask();
+  if (S.softDirty) buildSoft();
+  drawEnvView();
+  const imm = S.imm * (1 - S.bt);
+  const o = octx;
+  o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1;
+  if (S.mode === 'passthrough') {
+    o.drawImage(cam, 0, 0);
+    o.globalAlpha = imm; o.drawImage(envV, 0, 0); o.globalAlpha = 1;
+    tmpX.globalCompositeOperation = 'copy'; tmpX.drawImage(soft, 0, 0);
+    tmpX.globalCompositeOperation = 'source-in'; tmpX.drawImage(cam, 0, 0);
+    tmpX.globalCompositeOperation = 'source-over';
+    o.drawImage(tmp, 0, 0);
+  } else if (S.mode === 'dimming') {
+    o.drawImage(cam, 0, 0);
+    buildDimmer(imm * 0.985);
+    o.imageSmoothingEnabled = true; o.drawImage(dimC, 0, 0, W, H);
+    envMinusMask();
+    o.globalCompositeOperation = 'lighter'; o.globalAlpha = imm * 0.92; o.drawImage(tmp, 0, 0);
+    o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1;
+  } else if (S.mode === 'hud') {
+    o.drawImage(cam, 0, 0);
+    const side = Math.round(Math.sqrt(W * H) * 0.32), x0 = Math.round(W * 0.6 - side / 2), y0 = Math.round(H * 0.56 - side / 2);
+    envMinusMask();
+    o.save(); o.beginPath(); o.rect(x0, y0, side, side); o.clip();
+    o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.5 * S.imm; o.drawImage(tmp, 0, 0); o.globalAlpha = 1;
+    const el = Math.floor((now - S.t0) / 1000);
+    o.font = `600 ${Math.round(side * 0.085)}px ${FF}`;
+    o.fillStyle = 'rgba(255,190,110,0.95)'; o.fillText(`집중 ${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}`, x0 + side * 0.08, y0 + side * 0.15);
+    if (now < S.alertUntil) { o.fillStyle = 'rgba(255,130,95,0.95)'; o.fillText('주변 움직임 감지', x0 + side * 0.08, y0 + side * 0.9); }
+    o.restore();
+    o.setLineDash([4, 4]); o.strokeStyle = 'rgba(255,255,255,0.45)'; o.lineWidth = 1; o.strokeRect(x0 + 0.5, y0 + 0.5, side - 1, side - 1); o.setLineDash([]);
+    o.font = `500 11px ${FF}`; o.fillStyle = 'rgba(255,255,255,0.7)';
+    o.fillText('디스플레이 영역 · 오른쪽 눈만', x0, Math.min(H - 4, y0 + side + 14));
+  } else {
+    o.drawImage(cam, 0, 0);
+    if (now < S.alertUntil) {
+      o.fillStyle = 'rgba(15,18,23,0.75)'; rrect(o, W - 168, 10, 158, 26, 13); o.fill();
+      o.font = `500 12px ${FF}`; o.fillStyle = soundOn ? '#59d0bf' : '#ff7a59';
+      o.fillText(soundOn ? '소리 개입 중' : '소리 개입 (꺼져 있음)', W - 156, 27);
+    }
+  }
+  if (S.showMask) {
+    tmpX.globalCompositeOperation = 'copy'; tmpX.drawImage(soft, 0, 0);
+    tmpX.globalCompositeOperation = 'source-in'; tmpX.fillStyle = '#59d0bf'; tmpX.fillRect(0, 0, W, H);
+    tmpX.globalCompositeOperation = 'source-over';
+    o.globalAlpha = 0.35; o.drawImage(tmp, 0, 0); o.globalAlpha = 1;
+    o.fillStyle = '#ffb547';
+    for (const h of S.hands) for (const q of h.p) { o.beginPath(); o.arc(q.x, q.y, 2.2, 0, 7); o.fill(); }
+  }
+  const z = S.drag ? normRect(S.drag) : ((S.showMask || now - S.zoneFlash < 1400) ? S.zone : null);
+  if (z) { o.setLineDash([6, 5]); o.strokeStyle = '#ffb547'; o.lineWidth = 1.5; rrect(o, z.x, z.y, z.w, z.h, Math.min(z.w, z.h) * 0.2); o.stroke(); o.setLineDash([]); }
+}
+
+/* ---------- main loop ---------- */
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!S.source) return;
+  let fresh = false;
+  if (S.source.type === 'demo') { if (S.playing && now - S.lastProc > 32) fresh = true; }
+  else if (S.source.type === 'video') { const v = S.source.el; if (v.readyState >= 2 && v.currentTime !== S.lastVT) { S.lastVT = v.currentTime; fresh = true; } }
+  else if (S.stillCount < 4) { S.stillCount++; fresh = true; }
+  if (fresh) { S.lastProc = now; process(now); }
+  render(now);
+  if (now - S.fpsT > 1000) {
+    S.fps = S.frames * 1000 / (now - S.fpsT); S.frames = 0; S.fpsT = now;
+    $('#stats').textContent = `처리 ${S.fps.toFixed(0)} fps · ${W}×${H} · 손 ${S.hands.length}개 · ${landmarker ? '손 인식 켜짐' : '손 인식 없음'}`;
+  }
+  const v = Math.round(S.noise), bar = $('#noiseBar');
+  $('#noiseVal').textContent = v; bar.style.width = v + '%'; bar.classList.toggle('hi', v > 30);
+  if (audio && (now - audio.tick > 200)) { audio.tick = now; audioLevel(); }
+}
+
+/* ---------- sources ---------- */
+let curURL = null;
+function useDemo() {
+  stopMedia();
+  setSize(640, 360);
+  S.source = { type: 'demo' }; S.t0 = performance.now(); S.playing = true;
+  S.zone = { x: W * 0.27, y: H * 0.6, w: W * 0.5, h: H * 0.42 };
+  $('#playBtn').textContent = '일시정지';
+  if (landmarker) setStatus('데모: 합성 영상이라 작업 영역만 사용');
+}
+function stopMedia() {
+  if (S.source && S.source.type === 'video') { S.source.el.pause(); S.source.el.remove(); }
+  if (curURL) { URL.revokeObjectURL(curURL); curURL = null; }
+}
+$('#file').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  stopMedia(); curURL = URL.createObjectURL(f);
+  if (f.type.startsWith('image/')) {
+    const img = new Image();
+    img.onload = () => { setSize(img.naturalWidth, img.naturalHeight); S.source = { type: 'image', el: img }; S.stillCount = 0; S.t0 = performance.now(); setStatus(landmarker ? '사진 처리 중. 끌어서 작업 영역을 지정하세요' : '사진 불러옴'); };
+    img.onerror = () => setStatus('이 사진 형식은 열 수 없습니다. JPG나 PNG로 시도해 주세요', 'bad');
+    img.src = curURL;
+  } else {
+    const v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.className = 'vh';
+    document.body.appendChild(v);
+    v.onloadedmetadata = () => { setSize(v.videoWidth, v.videoHeight); S.source = { type: 'video', el: v }; S.lastVT = -1; S.t0 = performance.now(); S.playing = true; $('#playBtn').textContent = '일시정지'; v.play().catch(() => setStatus('재생 버튼을 눌러 시작하세요')); setStatus(landmarker ? '영상 처리 중' : '영상 처리 중 (손 인식 없이 작업 영역만 사용)'); };
+    v.onerror = () => setStatus('이 영상 형식은 열 수 없습니다. MP4(H.264)로 시도해 주세요', 'bad');
+    v.src = curURL;
+  }
+  e.target.value = '';
+});
+$('#demoBtn').addEventListener('click', useDemo);
+$('#playBtn').addEventListener('click', () => {
+  if (!S.source) return;
+  S.playing = !S.playing;
+  if (S.source.type === 'demo') { if (!S.playing) S.pauseAt = performance.now(); else if (S.pauseAt) S.t0 += performance.now() - S.pauseAt; }
+  if (S.source.type === 'video') { S.playing ? S.source.el.play().catch(() => {}) : S.source.el.pause(); }
+  $('#playBtn').textContent = S.playing ? '일시정지' : '재생';
+});
+
+/* ---------- zone drawing ---------- */
+function toLocal(e) { const r = out.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; }
+function normRect(d) { return { x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) }; }
+out.addEventListener('pointerdown', (e) => { out.setPointerCapture(e.pointerId); const p = toLocal(e); S.drag = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; });
+out.addEventListener('pointermove', (e) => { if (!S.drag) return; const p = toLocal(e); S.drag.x1 = p.x; S.drag.y1 = p.y; });
+const endDrag = () => {
+  if (!S.drag) return;
+  let r = normRect(S.drag); S.drag = null;
+  if (r.w < W * 0.06 && r.h < H * 0.06) { const w = W * 0.42, h = H * 0.38; r = { x: r.x - w / 2, y: r.y - h / 2, w, h }; }
+  S.zone = r; S.zoneFlash = performance.now(); S.maskDirty = true;
+};
+out.addEventListener('pointerup', endDrag);
+out.addEventListener('pointercancel', () => { S.drag = null; });
+$('#clearZone').addEventListener('click', () => { S.zone = null; S.maskDirty = true; });
+
+/* ---------- controls ---------- */
+function setMode(m) {
+  S.mode = m;
+  document.querySelectorAll('#modeSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  $('#modeDesc').innerHTML = MODES[m].desc;
+  $('#chip').textContent = `사용자 시야 · ${MODES[m].chip}`;
+}
+document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('#envSeg button').forEach((b) => b.addEventListener('click', () => {
+  S.env = b.dataset.env;
+  document.querySelectorAll('#envSeg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  buildPano(); if (audio) audioEnv();
+}));
+$('#imm').addEventListener('input', (e) => { S.imm = e.target.value / 100; $('#immOut').textContent = e.target.value + '%'; });
+$('#feather').addEventListener('input', (e) => { S.feather = +e.target.value; $('#featherOut').textContent = e.target.value + 'px'; S.softDirty = true; });
+$('#showMask').addEventListener('change', (e) => { S.showMask = e.target.checked; });
+$('#safety').addEventListener('change', (e) => { S.safety = e.target.checked; });
+$('#autoKeep').addEventListener('change', (e) => { S.autoKeep = e.target.checked; S.maskDirty = true; });
+
+function setStatus(t, cls) { const s = $('#status'); s.textContent = t; s.className = 'status' + (cls ? ' ' + cls : ''); }
+
+/* ---------- spatial sound (brown noise shaped per space) ---------- */
+let audio = null, soundOn = false;
+function startAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) throw new Error('no audio');
+  const ac = new AC(), sr = ac.sampleRate, N = Math.floor(sr * 0.25), len = sr * 6 + N;
+  const raw = new Float32Array(len); let last = 0;
+  for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; raw[i] = last * 3.5; }
+  const buf = ac.createBuffer(1, len - N, sr), d = buf.getChannelData(0);
+  for (let i = 0; i < len - N; i++) d[i] = i < N ? raw[i] * (i / N) + raw[len - N + i] * (1 - i / N) : raw[i];
+  const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  const filt = ac.createBiquadFilter(), gain = ac.createGain(); gain.gain.value = 0;
+  const lfo = ac.createOscillator(), lfoGain = ac.createGain(); lfo.frequency.value = 0.07; lfo.connect(lfoGain).connect(filt.frequency); lfo.start();
+  src.connect(filt).connect(gain).connect(ac.destination); src.start();
+  audio = { ac, filt, gain, lfoGain, base: 0.3, boostUntil: 0, tick: 0 };
+  audioEnv();
+}
+function audioEnv() {
+  const a = audio, cfg = { library: ['lowpass', 520, 0.7, 0, 0.32], night: ['lowpass', 260, 0.7, 0, 0.36], forest: ['bandpass', 900, 0.6, 380, 0.42], studio: ['lowpass', 180, 0.7, 0, 0.3] }[S.env];
+  a.filt.type = cfg[0]; a.filt.frequency.value = cfg[1]; a.filt.Q.value = cfg[2]; a.lfoGain.gain.value = cfg[3]; a.base = cfg[4];
+}
+function boostAudio() { if (audio) audio.boostUntil = performance.now() + 3000; }
+function audioLevel() {
+  const a = audio, t = soundOn ? a.base * Math.max(0.15, S.imm) * (performance.now() < a.boostUntil ? 1.8 : 1) : 0;
+  a.gain.gain.setTargetAtTime(t, a.ac.currentTime, 0.4);
+}
+$('#soundBtn').addEventListener('click', async (e) => {
+  try {
+    if (!audio) startAudio();
+    if (audio.ac.state === 'suspended') await audio.ac.resume();
+    soundOn = !soundOn;
+    e.currentTarget.setAttribute('aria-pressed', String(soundOn));
+    e.currentTarget.textContent = soundOn ? '공간 소리 끄기' : '공간 소리 켜기';
+    audioLevel();
+  } catch (err) { setStatus('이 브라우저에서는 소리를 재생할 수 없습니다', 'bad'); }
+});
+
+/* ---------- boot ---------- */
+setMode('passthrough');
+useDemo();
+requestAnimationFrame(loop);
+(async () => {
+  try {
+    const base = new URL('./', document.baseURI).href;
+    const { HandLandmarker } = await import('./vendor/mediapipe/vision_bundle.js');
+    const fileset = { wasmLoaderPath: base + 'vendor/mediapipe/wasm/vision_wasm_internal.js', wasmBinaryPath: base + 'vendor/mediapipe/wasm/vision_wasm_internal.wasm' };
+    const { default: b64 } = await import('./vendor/mediapipe/hand_landmarker.js');
+    const bin = atob(b64), model = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i);
+    const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); setStatus('손 인식 준비됨 (GPU)', 'ok'); }
+    catch (e) { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); setStatus('손 인식 준비됨 (CPU)', 'ok'); }
+    if (S.source && S.source.type === 'demo') setTimeout(() => { if (S.source && S.source.type === 'demo') setStatus('데모: 합성 영상이라 작업 영역만 사용'); }, 2500);
+  } catch (e) {
+    console.error(e);
+    setStatus('손 인식 모델을 불러오지 못했습니다. 작업 영역 지정만으로 동작합니다', 'bad');
+  }
+})();
+</script>
+</body>
+</html>

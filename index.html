@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Glasses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: the wearer's view leads, full width; controls sit in one panel under it, two columns on wide screens */
+  --bg:#0d1014;
+  --surface:#161b21;
+  --line:#262e38;
+  --text:#e9ecf0;
+  --muted:#98a2ae;
+  --accent:#ffb547;
+  --signal:#59d0bf;
+  --font-display:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-body);font-size:15px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 16px 48px;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
+header h1{font-family:var(--font-display);font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:68ch;flex-basis:100%}
+header a{color:var(--muted);font-size:13px}
+#stage{position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)}
+#view{display:block;width:100%;aspect-ratio:16/9;height:auto;touch-action:none;cursor:pointer}
+#stage:fullscreen{display:flex;align-items:center;justify-content:center;border-radius:0;border:0}
+#stage:fullscreen #view{width:min(100vw,calc(100vh*16/9))}
+#notice{position:absolute;left:50%;top:12px;transform:translate(-50%,-6px);opacity:0;transition:opacity .2s,transform .2s;background:rgba(12,15,20,.78);border:1px solid rgba(255,255,255,.16);color:var(--text);font-size:13px;padding:4px 12px;border-radius:999px;pointer-events:none;white-space:nowrap}
+#notice.show{opacity:1;transform:translate(-50%,0)}
+#status{position:absolute;left:10px;bottom:10px;font-size:11.5px;color:var(--muted);background:rgba(12,15,20,.6);padding:2px 9px;border-radius:999px;pointer-events:none;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:860px){.panel{grid-template-columns:1fr 1fr}}
+.group{display:grid;gap:8px;align-content:start}
+.group h2{margin:0;font-family:var(--font-display);font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:inherit;font-size:14px;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:9px;padding:8px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;user-select:none;-webkit-user-select:none}
+.btn:hover{border-color:#3b4652}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#1d1406;font-weight:600}
+.btn[aria-pressed="true"]:not(.primary){border-color:var(--accent);color:var(--accent);background:rgba(255,181,71,.08)}
+#peekBtn[aria-pressed="true"]{border-color:var(--signal);color:var(--signal)}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sl{display:grid;grid-template-columns:auto 1fr 3.2em;gap:10px;align-items:center;font-size:14px}
+.sl output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px}
+.chk input{width:16px;height:16px;accent-color:var(--accent)}
+.hint{margin:0;color:var(--muted);font-size:13px;max-width:68ch}
+.notes{display:grid;gap:10px;max-width:72ch}
+.notes h2{margin:0;font-family:var(--font-display);font-size:17px;font-weight:600}
+.notes ul{margin:0;padding-left:1.1em;display:grid;gap:6px;color:var(--text)}
+.notes li span{color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#notice{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Focus Glasses</h1>
+    <a href="lab.html">기기별 비교 실험실 →</a>
+    <p>쓰는 순간 작업 대상과 손만 남기고, 나머지 시야를 블러하거나 학습 공간으로 바꿉니다. 착용자 시점으로 보여주는 데모입니다.</p>
+  </header>
+
+  <div id="stage">
+    <canvas id="view" aria-label="안경을 쓴 사람의 시야. 사물을 탭하면 남길지 지울지 바뀝니다."></canvas>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <div id="status">불러오는 중</div>
+  </div>
+
+  <section class="panel" aria-label="조작">
+    <div class="group">
+      <h2>착용</h2>
+      <div class="row">
+        <button class="btn primary" id="wearBtn" type="button" aria-pressed="false">착용</button>
+        <button class="btn" id="peekBtn" type="button" aria-pressed="false">원본 보기 (누르고 있기)</button>
+        <button class="btn" id="fsBtn" type="button">전체 화면</button>
+      </div>
+      <p class="hint" id="tapHint">화면 속 사물을 탭하면 남길지 지울지 바뀝니다. 휴대폰이나 모니터를 남겨 보세요.</p>
+    </div>
+
+    <div class="group">
+      <h2>시야 처리</h2>
+      <div class="row" id="modeSeg">
+        <button class="btn" type="button" data-mode="blur" aria-pressed="true">블러</button>
+        <button class="btn" type="button" data-mode="space" aria-pressed="false">학습 공간</button>
+      </div>
+      <div class="row" id="spaceRow" hidden>
+        <span id="spaceSeg" class="row">
+          <button class="btn" type="button" data-space="library" aria-pressed="true">열람실</button>
+          <button class="btn" type="button" data-space="window" aria-pressed="false">창가 스터디룸</button>
+          <button class="btn" type="button" data-space="night" aria-pressed="false">밤 서재</button>
+        </span>
+      </div>
+      <label class="sl" for="strength"><span>캔슬링 강도</span><input type="range" id="strength" min="0" max="100" value="90"><output id="strengthOut">90%</output></label>
+      <label class="chk" for="hudChk"><input type="checkbox" id="hudChk" checked> HUD 표시</label>
+    </div>
+
+    <div class="group">
+      <h2>입력</h2>
+      <div class="row" id="srcRow">
+        <button class="btn" id="srcDemo" type="button" data-src="demo" aria-pressed="true">데모 책상</button>
+        <label class="btn" for="file" data-src="file" aria-pressed="false">영상·사진 불러오기</label>
+        <input type="file" id="file" accept="video/*,image/*" class="vh">
+        <button class="btn" id="camBtn" type="button" data-src="camera" aria-pressed="false">카메라</button>
+      </div>
+      <p class="hint">카메라는 이 페이지를 로컬 서버나 GitHub Pages에서 열었을 때만 켜집니다. 내 영상에서는 손 인식과 머리 움직임 추적이 실제로 돌아갑니다.</p>
+    </div>
+  </section>
+
+  <section class="notes" aria-labelledby="h-notes">
+    <h2 id="h-notes">이 화면에서 실제인 것과 연출인 것</h2>
+    <ul>
+      <li>실제 1인칭 사진 위에서 동작합니다. <span>노트북·모니터·휴대폰 등 9개 사물 마스크는 손 랜드마크와 GrabCut으로 미리 계산했습니다.</span></li>
+      <li>블러는 노트북과 손을 지운 배경판에 렌즈 블러를 걸어 만듭니다. <span>그래서 남긴 물체 주변에 번짐(halo)이 생기지 않습니다.</span></li>
+      <li>학습 공간은 같은 원근(소실점)으로 렌더링한 배경판입니다. <span>남긴 물체에는 접지 그림자와 공간 조명색을 입혀 합성 티를 줄였습니다.</span></li>
+      <li>휴대폰·메신저 알림은 연출입니다. <span>지운 사물에서 알림이 뜨면 시야에서는 흐린 빛만 남고 HUD에 보류로 쌓입니다.</span></li>
+      <li>이렇게 보이는 건 패스스루 기기 기준입니다. <span>빛을 더하기만 하는 Meta·Galaxy 글라스에서는 배경을 지울 수 없습니다.</span></li>
+    </ul>
+  </section>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
