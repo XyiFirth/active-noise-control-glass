@@ -1,0 +1,88 @@
+name: Android apps
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - "tools/ci_annotate.py"
+      - "tools/check_shaders.py"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Galaxy XR logic tests (host C++)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Iandroid/galaxy-xr/src/main/cpp \
+            android/galaxy-xr/src/test/cpp/focus_logic_test.cpp -o focus_logic_test
+          ./focus_logic_test
+
+      - name: Validate GLSL ES shaders
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq glslang-tools > /dev/null
+          python3 tools/check_shaders.py android/galaxy-xr/src/main/cpp/renderer.cpp
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :meta-rayban:testDebugUnitTest \
+            :meta-rayban:assembleRelease \
+            :galaxy-xr:assembleRelease 2>&1 | tee ../build.log
+
+      - name: Report build errors
+        if: failure()
+        run: test -f build.log && python3 tools/ci_annotate.py build.log
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp android/meta-rayban/build/outputs/apk/release/meta-rayban-release.apk dist/focus-guard-ray-ban-meta.apk
+          cp android/galaxy-xr/build/outputs/apk/release/galaxy-xr-release.apk dist/focus-xr-galaxy-xr.apk
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: dist/*.apk
+
+      - name: Publish the apps-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          Sideload builds of the two device apps, built from ${GITHUB_SHA::7}.
+
+          - **focus-guard-ray-ban-meta.apk**: phone app for Ray-Ban Meta glasses (Android 12+). Needs the Meta AI app with Developer Mode on, or use "Try without glasses".
+          - **focus-xr-galaxy-xr.apk**: Galaxy XR headset app (Android XR).
+
+          Install with \`adb install -r <file>.apk\`. See android/README.md for details. These are untested on hardware.
+          EOF
+          gh release delete apps-latest --yes --cleanup-tag || true
+          gh release create apps-latest dist/*.apk \
+            --title "Device apps (latest build)" \
+            --notes-file notes.md \
+            --prerelease \
+            --target "$GITHUB_SHA"

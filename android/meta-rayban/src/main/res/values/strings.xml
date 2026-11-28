@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Focus Guard</string>
+    <string name="notification_channel_name">Focus session</string>
+    <string name="notification_channel_description">Shown while a focus session is running</string>
+    <string name="notification_title">Focus session running</string>
+    <string name="notification_body">Watching for visual noise through your glasses</string>
+</resources>
