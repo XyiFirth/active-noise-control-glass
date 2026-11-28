@@ -223,6 +223,8 @@ class FocusGuardViewModel(application: Application) : AndroidViewModel(applicati
         finishSession()
         return@launch
       }
+      // The user may have ended the session while the permission prompt was open.
+      if (_ui.value.phase != Phase.STARTING) return@launch
       Wearables.createSession(AutoDeviceSelector())
           .onSuccess { created ->
             session = created
@@ -481,7 +483,12 @@ class FocusGuardViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   override fun onCleared() {
-    stopSession()
+    if (_ui.value.phase != Phase.IDLE) {
+      stopSession()
+      // The coroutine that would finish the stop dies with the ViewModel; finish now so the
+      // foreground service and Do Not Disturb are released.
+      finishSession()
+    }
     audio.stop()
     dnd.release()
     frameDispatcher.close()
