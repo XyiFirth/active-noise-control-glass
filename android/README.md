@@ -70,12 +70,14 @@ passthrough by alpha. Focus XR draws, every frame:
 1. **The replaced world**. Either a defocused study space (Library, Window seat, Night study) wrapped
    around you, or **Frost**: the headset's world camera (Camera2 NDK, camera `0`) downsampled to
    160x120 and blurred, so the room is still there but unreadable.
-2. **Soft holes** that let passthrough through: an upright box around your desk (the work area) and a
-   chain of spheres along each hand from `XR_EXT_hand_tracking`. Edges fade over 7 cm (box) and 2 cm
-   (hands). The box edge is found per pixel by minimising the box's signed distance along the eye ray.
+2. **Soft holes** that let passthrough through: two windows on the work area, the desk surface and the
+   back of the desk up to about the top of a monitor, and a chain of spheres along each hand from
+   `XR_EXT_hand_tracking`. Edges fade over 7 cm (desk) and 2 cm (hands). People beside the desk or
+   above the monitor fall outside both windows, so they stay hidden.
 
-When the app starts it waits until your head is still for 1.5 s, places the work area 62 cm ahead and
-28 cm below your eyes, and closes the replaced world in from behind you toward the desk.
+When the app starts it waits until your head is still for 1.5 s, then places the work area in front of
+you (desk 50 cm below your eyes, from 25 cm to 105 cm ahead, 1.3 m wide) and closes the replaced world
+in from behind you toward the desk.
 
 | Gesture | Action |
 |---|---|
@@ -90,8 +92,8 @@ A small HUD sits low on the left: mode, deep work time, held back and peeks.
 
 ### Known limits
 
-- The work area is a box, not a depth test. Anything behind it in your line of sight (a person across
-  the desk) shows through it.
+- The work area is two flat windows, not a depth test. Whatever is seen through them shows, including a
+  person standing right behind your monitor. The desk height and depth are seated defaults.
 - Frost maps the camera image with an estimated field of view and no lens calibration, and it lags head
   turns by the camera latency. The heavy blur hides most of this, but it is approximate.
 - Camera orientation, the HUD placement and the gesture thresholds are first guesses that need tuning on

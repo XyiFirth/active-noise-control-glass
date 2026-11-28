@@ -62,6 +62,17 @@ python3 tools/render_spaces.py assets/spaces --far  # room beyond the desk (demo
 
 `desk.png` is the original 626×417 photo. To use another photo, update the object polygons in `tools/build_masks.py` and the hand landmarks in `tools/demo_hands.json`.
 
+## Device apps
+
+`android/` holds two real apps built from the same idea, one per device class. APKs from `main` are on the [`apps-latest` release](https://github.com/XyiFirth/active-noise-control-glass/releases/tag/apps-latest). Details in [`android/README.md`](android/README.md).
+
+| App | Device | How it cancels |
+|---|---|---|
+| Focus XR | Galaxy XR (Android XR, native OpenXR) | Replaces everything except the desk and your hands with a study space or a frosted camera blur. Soft passthrough holes, pinch gestures, safety lift when someone walks up. |
+| Focus Guard | Ray-Ban Meta (phone app, Meta Wearables Device Access Toolkit) | No display, so nothing can be hidden. Detects motion around your task from the glasses camera and covers it with a sound mask in the glasses speakers, nudges you back when you look away, holds phone notifications. |
+
+Both build in CI but have not been run on hardware yet.
+
 ## What real devices can do
 
 Erasing the background like this only works on passthrough devices that redraw the camera feed.

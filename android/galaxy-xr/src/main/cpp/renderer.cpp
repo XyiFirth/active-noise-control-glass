@@ -120,56 +120,29 @@ void main() {
 )";
 
 const char* kBoxVs = R"(#version 300 es
-layout(location = 0) in vec3 aPos;
+layout(location = 0) in vec2 aUv;
 uniform mat4 uViewProj;
-uniform mat4 uBoxToWorld;
-uniform vec3 uOuter;
-out vec3 vWorld;
+uniform mat4 uQuadToWorld;
+uniform vec2 uExtent;
+out vec2 vLocal;
 void main() {
-  vec4 wp = uBoxToWorld * vec4(aPos * uOuter, 1.0);
-  vWorld = wp.xyz;
-  gl_Position = uViewProj * wp;
+  vLocal = aUv * uExtent;
+  gl_Position = uViewProj * (uQuadToWorld * vec4(vLocal, 0.0, 1.0));
 }
 )";
 
-// Soft hole for the work area. The signed distance from the box to the eye ray is minimised with a
-// golden-section search (the distance to a convex box along a line is convex), and the hole fades
-// out over uFeather metres around the box.
+// Soft window on one face of the work area (the desk surface or the back of the desk). Fully open
+// inside the face rectangle, fading out over uFeather metres around it.
 const char* kBoxFs = R"(#version 300 es
 precision highp float;
-in vec3 vWorld;
+in vec2 vLocal;
 out vec4 oColor;
-uniform mat4 uWorldToBox;
-uniform vec3 uEye;
-uniform vec3 uHalf;
+uniform vec2 uHalf;
 uniform float uFeather;
 uniform float uStrength;
-
-float sdBox(vec3 p, vec3 b) {
-  vec3 q = abs(p) - b;
-  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
-}
-
 void main() {
-  vec3 ro = (uWorldToBox * vec4(uEye, 1.0)).xyz;
-  vec3 rp = (uWorldToBox * vec4(vWorld, 1.0)).xyz;
-  vec3 rd = normalize(rp - ro);
-  rd += step(abs(rd), vec3(1e-5)) * 1e-5;
-  vec3 inv = 1.0 / rd;
-  vec3 H = uHalf + vec3(uFeather);
-  vec3 t1 = (-H - ro) * inv;
-  vec3 t2 = (H - ro) * inv;
-  vec3 tn = min(t1, t2);
-  vec3 tf = max(t1, t2);
-  float a = max(max(max(tn.x, tn.y), tn.z), 0.0);
-  float b = min(min(tf.x, tf.y), tf.z);
-  if (b <= a) discard;
-  for (int i = 0; i < 16; i++) {
-    float m1 = a + (b - a) * 0.381966;
-    float m2 = a + (b - a) * 0.618034;
-    if (sdBox(ro + rd * m1, uHalf) < sdBox(ro + rd * m2, uHalf)) b = m2; else a = m1;
-  }
-  float d = sdBox(ro + rd * (0.5 * (a + b)), uHalf);
+  vec2 q = abs(vLocal) - uHalf;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
   float hole = 1.0 - smoothstep(0.0, uFeather, d);
   if (hole <= 0.0) discard;
   oColor = vec4(0.0, 0.0, 0.0, hole * uStrength);
@@ -310,10 +283,8 @@ bool Renderer::init() {
   envU_.encode = glGetUniformLocation(envProg_, "uEncode");
 
   boxU_.viewProj = glGetUniformLocation(boxProg_, "uViewProj");
-  boxU_.boxToWorld = glGetUniformLocation(boxProg_, "uBoxToWorld");
-  boxU_.outer = glGetUniformLocation(boxProg_, "uOuter");
-  boxU_.worldToBox = glGetUniformLocation(boxProg_, "uWorldToBox");
-  boxU_.eye = glGetUniformLocation(boxProg_, "uEye");
+  boxU_.quadToWorld = glGetUniformLocation(boxProg_, "uQuadToWorld");
+  boxU_.extent = glGetUniformLocation(boxProg_, "uExtent");
   boxU_.half = glGetUniformLocation(boxProg_, "uHalf");
   boxU_.feather = glGetUniformLocation(boxProg_, "uFeather");
   boxU_.strength = glGetUniformLocation(boxProg_, "uStrength");
@@ -325,21 +296,15 @@ bool Renderer::init() {
 
   glGenVertexArrays(1, &emptyVao_);
 
-  // Unit cube, 8 corners, 12 triangles. Culling stays off, so winding does not matter.
-  const float corners[] = {-1, -1, -1, 1, -1, -1, 1, 1, -1, -1, 1, -1,
-                           -1, -1, 1,  1, -1, 1,  1, 1, 1,  -1, 1, 1};
-  const uint16_t idx[] = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1,
-                          3, 2, 6, 3, 6, 7, 0, 3, 7, 0, 7, 4, 1, 5, 6, 1, 6, 2};
+  // Unit quad for the work-area windows (two triangles, uv in -1..1).
+  const float windowQuad[] = {-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1};
   glGenVertexArrays(1, &boxVao_);
   glBindVertexArray(boxVao_);
   glGenBuffers(1, &boxVbo_);
   glBindBuffer(GL_ARRAY_BUFFER, boxVbo_);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(windowQuad), windowQuad, GL_STATIC_DRAW);
   glEnableVertexAttribArray(0);
-  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
-  glGenBuffers(1, &boxIbo_);
-  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, boxIbo_);
-  glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(idx), idx, GL_STATIC_DRAW);
+  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
   glBindVertexArray(0);
 
   const float quad[] = {-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1};
@@ -377,7 +342,6 @@ void Renderer::destroy() {
   glDeleteVertexArrays(1, &boxVao_);
   glDeleteVertexArrays(1, &handVao_);
   glDeleteBuffers(1, &boxVbo_);
-  glDeleteBuffers(1, &boxIbo_);
   glDeleteBuffers(1, &handQuadVbo_);
   glDeleteBuffers(1, &handInstVbo_);
   glDeleteTextures(3, spaceTex_);
@@ -469,21 +433,35 @@ void Renderer::renderEye(GLuint fbo, int width, int height, const EyeView& eye,
 
   xm::M4 viewProj = xm::mul(eye.proj, eye.view);
   if (s.area.valid) {
-    const float feather = 0.07f;
-    glUseProgram(boxProg_);
+    // Two windows: the desk surface (bottom face) and the back of the desk (far face).
+    const float f = 0.07f;
+    const xm::V3 h = s.area.half;
     xm::M4 b2w = boxToWorld(s.area);
-    xm::M4 w2b = xm::inverseRigid(b2w);
+    // Back face: quad x -> box x, quad y -> box y, at box z = -h.z.
+    xm::M4 back = xm::identity();
+    back.m[14] = -h.z;
+    // Desk face: quad x -> box x, quad y -> box z (toward the wearer), at box y = -h.y.
+    xm::M4 desk = xm::identity();
+    desk.m[5] = 0;
+    desk.m[6] = 1;
+    desk.m[13] = -h.y;
+    glUseProgram(boxProg_);
     glUniformMatrix4fv(boxU_.viewProj, 1, GL_FALSE, viewProj.m);
-    glUniformMatrix4fv(boxU_.boxToWorld, 1, GL_FALSE, b2w.m);
-    glUniformMatrix4fv(boxU_.worldToBox, 1, GL_FALSE, w2b.m);
-    glUniform3f(boxU_.outer, s.area.half.x + feather, s.area.half.y + feather,
-                s.area.half.z + feather);
-    glUniform3f(boxU_.half, s.area.half.x, s.area.half.y, s.area.half.z);
-    glUniform3f(boxU_.eye, eye.pose.p.x, eye.pose.p.y, eye.pose.p.z);
-    glUniform1f(boxU_.feather, feather);
+    glUniform1f(boxU_.feather, f);
     glUniform1f(boxU_.strength, 1.0f);
     glBindVertexArray(boxVao_);
-    glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_SHORT, nullptr);
+
+    xm::M4 m = xm::mul(b2w, back);
+    glUniformMatrix4fv(boxU_.quadToWorld, 1, GL_FALSE, m.m);
+    glUniform2f(boxU_.extent, h.x + f, h.y + f);
+    glUniform2f(boxU_.half, h.x, h.y);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    m = xm::mul(b2w, desk);
+    glUniformMatrix4fv(boxU_.quadToWorld, 1, GL_FALSE, m.m);
+    glUniform2f(boxU_.extent, h.x + f, h.z + f);
+    glUniform2f(boxU_.half, h.x, h.z);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
   }
 
   int spheres = static_cast<int>(s.handSpheres.size() / 4);

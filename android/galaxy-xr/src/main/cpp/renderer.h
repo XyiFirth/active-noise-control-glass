@@ -1,5 +1,5 @@
 // OpenGL ES 3 renderer for one eye: the replaced world, then soft holes that let passthrough
-// show through (the work area and the wearer's hands).
+// show through (the desk and the back of the desk, and the wearer's hands).
 #pragma once
 
 #include <GLES3/gl3.h>
@@ -44,7 +44,7 @@ class Renderer {
  private:
   GLuint envProg_ = 0, boxProg_ = 0, handProg_ = 0;
   GLuint emptyVao_ = 0;
-  GLuint boxVao_ = 0, boxVbo_ = 0, boxIbo_ = 0;
+  GLuint boxVao_ = 0, boxVbo_ = 0;
   GLuint handVao_ = 0, handQuadVbo_ = 0, handInstVbo_ = 0;
   GLuint spaceTex_[3] = {0, 0, 0};
   GLuint camTex_ = 0;
@@ -57,7 +57,7 @@ class Renderer {
         camRot, encode;
   } envU_{};
   struct {
-    GLint viewProj, boxToWorld, outer, worldToBox, eye, half, feather, strength;
+    GLint viewProj, quadToWorld, extent, half, feather, strength;
   } boxU_{};
   struct {
     GLint view, proj, feather, strength;

@@ -37,16 +37,16 @@ static void testPlacement() {
   WorkArea a = placeWorkArea(Pose{Quat{}, V3{0, 1.2f, 0}});
   CHECK(a.valid);
   CHECK(std::fabs(a.center.x) < 1e-4f);
-  CHECK(std::fabs(a.center.z + 0.62f) < 1e-4f);
-  CHECK(std::fabs(a.center.y - 0.92f) < 1e-4f);
+  CHECK(std::fabs(a.center.z + 0.65f) < 1e-4f);
+  CHECK(std::fabs(a.center.y - 0.97f) < 1e-4f);
   CHECK(std::fabs(a.yaw) < 1e-4f);
   // Turned 90 degrees left (+yaw): forward is -X.
   WorkArea b = placeWorkArea(Pose{yawQuat(1.5707963f), V3{0, 1.2f, 0}});
-  CHECK(std::fabs(b.center.x + 0.62f) < 1e-3f);
+  CHECK(std::fabs(b.center.x + 0.65f) < 1e-3f);
   CHECK(std::fabs(b.center.z) < 1e-3f);
   // A point 0.3 m further ahead of the box center is inside; 1 m to the side is outside.
-  CHECK(b.sdf(V3{-0.62f - 0.3f, 0.92f, 0}) < 0);
-  CHECK(b.sdf(V3{-0.62f, 0.92f, 1.0f}) > 0.3f);
+  CHECK(b.sdf(V3{-0.65f - 0.3f, 0.97f, 0}) < 0);
+  CHECK(b.sdf(V3{-0.65f, 0.97f, 1.0f}) > 0.3f);
 }
 
 static void testStartupSweep() {

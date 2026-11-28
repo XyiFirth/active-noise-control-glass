@@ -54,10 +54,17 @@ struct WorkArea {
   }
 };
 
+/**
+ * Seated desk defaults: the desk surface 50 cm below the eyes from 25 cm to 105 cm ahead, the back of
+ * the work area rising to 4 cm above eye level (about the top of a monitor), 1.3 m wide.
+ * The renderer opens two windows on this box: its bottom face (the desk) and its far face (the
+ * screen and whatever stands on the desk). Rays that only pass through the box's sides or top do not
+ * open it, so people beside or above the desk stay hidden.
+ */
 struct WorkAreaParams {
-  float forward = 0.62f;  // m in front of the eyes
-  float down = 0.28f;     // m below the eyes
-  V3 size{1.25f, 0.8f, 0.95f};
+  float forward = 0.65f;  // box center, m in front of the eyes
+  float down = 0.23f;     // box center, m below the eyes
+  V3 size{1.3f, 0.54f, 0.8f};
 };
 
 /** Places the work area in front of where the head is looking (horizontal direction only). */
